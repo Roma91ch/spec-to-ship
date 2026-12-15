@@ -22,7 +22,7 @@ flowchart LR
   human --> finish["finish-task<br/>clean up, close"]
 ```
 
-Gates sit at the diamond and the hexagon: the spec needs the user's approval before any ticket exists, and nothing merges to the default branch without the user.
+Two gates are fixed: the spec needs the user's approval before any ticket exists, and nothing merges to the default branch without the user (the hexagon).
 
 ## Install
 
