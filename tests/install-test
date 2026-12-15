@@ -92,6 +92,19 @@ check "adding a pack later: pack skill present and workflow-check passes" target
 
 fresh_target
 run >/dev/null 2>&1
+run --pack ios --agent claude-code >/dev/null 2>&1
+check "adding a pack and agent later refreshes the generated checker settings" grep -q "device-validation" "$work/target/.agents/workflow-check.installed"
+rm "$work/target/.claude/skills/spec"
+check "the refreshed settings make the checker see a missing agent link" bash -c "! (cd '$work/target' && scripts/workflow-check)"
+
+fresh_target
+printf 'build/' > "$work/target/.gitignore"
+run >/dev/null 2>&1
+check "gitignore without a trailing newline keeps its last line" grep -qx "build/" "$work/target/.gitignore"
+check "gitignore gets the environment entry on its own line" grep -qx ".agents/environment.local.md" "$work/target/.gitignore"
+
+fresh_target
+run >/dev/null 2>&1
 echo "local note" >> "$work/target/.agents/project.md"
 echo "# changed shipped line" >> "$work/src/.agents/skills/spec/SKILL.md"
 out=$(run --update 2>&1); status=$?
@@ -130,6 +143,15 @@ run >/dev/null 2>&1
 out=$(INSTALL_FAIL_AFTER=3 run --pack ios 2>&1); status=$?
 [ "$status" -eq 1 ] && [ ! -d "$work/target/.agents/packs/ios" ] && ok "a failure when adding a pack restores the earlier install" || bad "rollback of a later install" "$out"
 check "earlier install still passes workflow-check" target_check
+
+fresh_src
+fresh_target
+run --pack ios --agent claude-code >/dev/null 2>&1
+ln -sfn ../../.agents/skills/spec "$work/target/.claude/skills/hitches"
+rm -rf "$work/src/.agents/packs/ios/skills/hitches"
+out=$(run --update 2>&1)
+check "an obsolete skill link edited locally survives the update" bash -c "[ \"\$(readlink '$work/target/.claude/skills/hitches')\" = ../../.agents/skills/spec ]"
+check "an obsolete unedited skill is removed" test ! -e "$work/target/.agents/skills/hitches"
 
 fresh_src
 mkdir -p "$work/src/.agents/packs/demo/skills/demo-skill"

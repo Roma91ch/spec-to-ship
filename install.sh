@@ -206,6 +206,9 @@ while IFS=$'\t' read -r kind from dest; do
     elif [ "$mode" = update ] && [ -n "$old" ] && [ "$have" = "$old" ]; then
       action=update
       keep=$want
+    elif [ "$dest" = "$installed_rel" ] && [ -n "$old" ] && [ "$have" = "$old" ]; then
+      action=update
+      keep=$want
     elif [ "$mode" = install ] && [ -n "$old" ]; then
       action=keep
       keep=$old
@@ -248,7 +251,7 @@ if [ "$mode" = update ] && [ -f "$lock" ]; then
     full=$root/$dest
     if [ "$kind" = file ] && [ -f "$full" ] && [ "$(hash_file "$full")" = "$expect" ]; then
       printf 'remove\t%s\n' "$dest" >> "$removals"
-    elif [ "$kind" = link ] && [ -L "$full" ]; then
+    elif [ "$kind" = link ] && [ -L "$full" ] && [ "$(readlink "$full")" = "$expect" ]; then
       printf 'remove\t%s\n' "$dest" >> "$removals"
     elif [ -e "$full" ] || [ -L "$full" ]; then
       echo "kept $dest (no longer shipped, edited locally)"
@@ -373,6 +376,9 @@ apply() {
     if ! grep -qxF '.agents/environment.local.md' "$root/.gitignore" 2>/dev/null; then
       backup_path .gitignore || return 1
       [ -e "$root/.gitignore" ] || printf '%s\n' .gitignore >> "$created"
+      if [ -s "$root/.gitignore" ] && [ -n "$(tail -c1 "$root/.gitignore")" ]; then
+        printf '\n' >> "$root/.gitignore" || return 1
+      fi
       printf '.agents/environment.local.md\n' >> "$root/.gitignore" || return 1
     fi
   fi
