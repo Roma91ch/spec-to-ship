@@ -18,6 +18,6 @@ Only `agents.md`, `orchestration.md` and the environment files may name a provid
 
 Folders stay in `.agents/skills` (agents discover them there):
 
-`spec`, `skill-selection`, `pick-next`, `ship-issue`, `finish-task`, `triage-issue`, `investigate-bug`, `review-pr`, `review-fix-loop`, `verify-delivery`.
+`workflow-init`, `spec`, `skill-selection`, `pick-next`, `ship-issue`, `finish-task`, `triage-issue`, `investigate-bug`, `review-pr`, `review-fix-loop`, `verify-delivery`.
 
 `scripts/workflow-check`, its configuration `.agents/workflow-check.conf` and its fixture tests in `tests/` are core tooling.

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+repo=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) [ $# -ge 2 ] || { echo "health-check: --repo needs OWNER/NAME" >&2; exit 2; }; repo=$2; shift 2 ;;
+    *) echo "usage: health-check [--repo OWNER/NAME]" >&2; exit 2 ;;
+  esac
+done
+
+failures=0
+report() {
+  echo "$1 $2: $3"
+  [ "$1" = fail ] && failures=$((failures + 1))
+  return 0
+}
+
+if [ -f .agents/workflow.lock ]; then
+  version=$(awk '$1 == "version" { print $2 }' .agents/workflow.lock)
+  packs=$(awk '$1 == "packs" { print $2 }' .agents/workflow.lock)
+  agents=$(awk '$1 == "agents" { print $2 }' .agents/workflow.lock)
+  report ok version "${version:-unknown}, packs: ${packs:-none}, agents: ${agents:-none}"
+else
+  report fail version "no .agents/workflow.lock; run install.sh first"
+fi
+
+if ! command -v gh >/dev/null 2>&1; then
+  report fail gh "the GitHub CLI is not installed"
+elif ! gh auth status >/dev/null 2>&1; then
+  report fail gh-auth "not authenticated; run gh auth login"
+else
+  report ok gh-auth "authenticated"
+  [ -n "$repo" ] || repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)
+  if [ -z "$repo" ]; then
+    report fail repository "no GitHub repository found; pass --repo OWNER/NAME"
+  else
+    report ok repository "$repo"
+    issue=$(gh issue list --repo "$repo" --state all --limit 1 --json number --jq '.[0].number // empty' 2>/dev/null)
+    issue_status=$?
+    if [ "$issue_status" -ne 0 ]; then
+      report fail issues "could not list issues in $repo"
+    elif [ -z "$issue" ]; then
+      report warn sub-issues "unverified: the repository has no issues yet"
+      report warn dependencies "unverified: the repository has no issues yet"
+    else
+      if gh api "repos/$repo/issues/$issue/sub_issues" >/dev/null 2>&1; then
+        report ok sub-issues "API available"
+      else
+        report fail sub-issues "API not available for this repository"
+      fi
+      if gh api "repos/$repo/issues/$issue/dependencies/blocked_by" >/dev/null 2>&1; then
+        report ok dependencies "API available"
+      else
+        report fail dependencies "API not available for this repository"
+      fi
+    fi
+  fi
+fi
+
+if [ -x scripts/workflow-check ]; then
+  if out=$(scripts/workflow-check 2>&1); then
+    report ok workflow-check "$out"
+  else
+    report fail workflow-check "$(printf '%s' "$out" | head -1)"
+  fi
+else
+  report fail workflow-check "scripts/workflow-check is missing"
+fi
+
+[ "$failures" -eq 0 ]
