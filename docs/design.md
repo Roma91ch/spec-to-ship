@@ -1,5 +1,16 @@
 # Design notes
 
+## Decisions
+
+| Decision | Why | Record |
+| --- | --- | --- |
+| The core is stack-agnostic; stack knowledge ships in packs | One workflow installs into any repository without rewriting | [ADR 0001](adr/0001-stack-packs.md) |
+| A copying installer with a lock file, not a submodule or plugin | Agents find skills by path and local edits stay visible | [ADR 0002](adr/0002-distribution-by-copying-installer.md) |
+| GitHub is the only tracker | Issues, sub-issues, dependencies and labels are the state agents read | `.agents/workflow/orchestration.md` |
+| Requirements carry IDs traced to tests | A requirement with no test fails the delivery check | `.agents/workflow/agent-workflow.md`, Rule IDs |
+| Plans are persisted and drift is an amendment | A new session resumes from the issue, not from memory | `.agents/workflow/agent-workflow.md`, Plan persistence |
+| A privacy gate runs on every change | The repository must hold nothing from a private project | `scripts/workflow-check privacy` |
+
 ## Installer
 
 `install.sh` copies files from this repository into a target git repository and records them in `.agents/workflow.lock`: the version and commit, the packs and agents, and a SHA-256 for every installed file and a target for every symlink.
