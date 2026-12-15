@@ -14,11 +14,15 @@ cd your-repo && ../spec-to-ship/install.sh --pack ios --agent claude-code
 
 Omit `--pack` for the core only. `--agent` is `claude-code` or `codex`. The installer needs a git repository and the GitHub CLI, and writes `.agents/workflow.lock`. See [docs/design.md](docs/design.md) for what it will and will not overwrite.
 
+## Getting started
+
+After installing, ask your agent to run `workflow-init`. It interviews you for the project's checks, test and review commands, docs layout and stack (each question has a default you accept with "yes"), fills `.agents/project.md`, adds a glossary stub, an ADR folder and a behavior-doc template where they are missing, creates the `status:*` labels once you confirm, and runs a health check (`gh` authentication, sub-issue and dependency APIs, installed version, `workflow-check`).
+
 ## Layout
 
 | Path | Holds |
 | --- | --- |
-| `.agents/skills`, `.agents/workflow` | The core: ten skills and the workflow docs |
+| `.agents/skills`, `.agents/workflow` | The core: eleven skills and the workflow docs |
 | `.agents/packs` | Stack packs (`ios`) and `_template` for a new stack |
 | `adapters` | Claude Code, Codex and Orca specifics |
 | `templates` | Project, environment, glossary and ADR templates |

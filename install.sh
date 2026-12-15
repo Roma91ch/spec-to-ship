@@ -129,6 +129,8 @@ for file in "$src"/.agents/workflow/*.md; do
   add_file "$file" ".agents/workflow/$(basename "$file")"
 done
 add_file "$src/scripts/workflow-check" scripts/workflow-check
+add_file "$src/templates/glossary.md" .agents/templates/glossary.md
+add_file "$src/templates/adr-template.md" .agents/templates/adr-template.md
 
 pack_skill_names=""
 pack_stack_words=""

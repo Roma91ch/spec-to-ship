@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+repo=$here/..
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+passed=0
+failed=0
+ok() { passed=$((passed + 1)); echo "ok   $1"; }
+bad() { failed=$((failed + 1)); echo "FAIL $1${2:+: $2}"; }
+
+mkdir -p "$work/bin"
+cat > "$work/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "auth status") [ "${STUB_AUTH:-1}" = 1 ] ;;
+  "repo view") echo "acme/widgets" ;;
+  "issue list") [ "${STUB_NO_ISSUES:-0}" = 1 ] || echo 7 ;;
+  "label list") cat "$STUB_LABELS" ;;
+  "label create") echo "$3" >> "$STUB_LABELS"; echo "$3" >> "$STUB_CREATED" ;;
+  "api repos/acme/widgets/issues/7/sub_issues") [ "${STUB_NO_SUBISSUES:-0}" != 1 ] ;;
+  "api repos/acme/widgets/issues/7/dependencies/blocked_by") true ;;
+  *) echo "unexpected gh call: $*" >&2; exit 1 ;;
+esac
+STUB
+chmod +x "$work/bin/gh"
+export PATH="$work/bin:$PATH"
+export STUB_LABELS=$work/labels STUB_CREATED=$work/created
+
+rm -rf "$work/src" "$work/target"
+mkdir -p "$work/src" "$work/target"
+(cd "$repo" && git ls-files --cached --others --exclude-standard | while IFS= read -r f; do
+  [ -e "$f" ] || [ -L "$f" ] || continue
+  mkdir -p "$work/src/$(dirname "$f")"
+  cp -PR "$f" "$work/src/$f"
+done)
+git -C "$work/target" init -q
+"$work/src/install.sh" --target "$work/target" --pack ios --agent claude-code >/dev/null 2>&1
+skill=$work/target/.agents/skills/workflow-init
+hc() { (cd "$work/target" && "$skill/scripts/health-check" "$@"); }
+sl() { (cd "$work/target" && "$skill/scripts/status-labels" "$@"); }
+
+[ -x "$skill/scripts/health-check" ] && [ -f "$work/target/.agents/templates/glossary.md" ] && [ -f "$work/target/.agents/templates/adr-template.md" ] && ok "install ships the skill, its scripts and the templates" || bad "install ships the skill"
+
+out=$(hc 2>&1); status=$?
+[ "$status" -eq 0 ] && echo "$out" | grep -q "^ok version: .*packs: ios, agents: claude-code" && echo "$out" | grep -q "^ok sub-issues" && echo "$out" | grep -q "^ok dependencies" && echo "$out" | grep -q "^ok workflow-check" && ok "health check reports version, auth, both APIs and workflow-check" || bad "health check" "$out"
+
+out=$(STUB_AUTH=0 hc 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q "^fail gh-auth" && ok "health check fails without gh authentication" || bad "health check auth" "$out"
+
+out=$(STUB_NO_SUBISSUES=1 hc 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q "^fail sub-issues" && ok "health check fails when the sub-issue API is missing" || bad "health check sub-issues" "$out"
+
+out=$(STUB_NO_ISSUES=1 hc 2>&1); status=$?
+[ "$status" -eq 0 ] && echo "$out" | grep -q "^warn sub-issues: unverified" && ok "health check warns when there is no issue to probe" || bad "health check no issues" "$out"
+
+mv "$work/target/.agents/workflow.lock" "$work/lock.bak"
+out=$(hc 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q "^fail version" && ok "health check fails without a lock" || bad "health check lock" "$out"
+mv "$work/lock.bak" "$work/target/.agents/workflow.lock"
+
+printf 'status:ready\nbug\n' > "$STUB_LABELS"; : > "$STUB_CREATED"
+out=$(sl --list 2>&1); status=$?
+[ "$status" -eq 0 ] && echo "$out" | grep -q "^exists  status:ready" && echo "$out" | grep -q "^missing status:done" && [ ! -s "$STUB_CREATED" ] && ok "labels --list shows missing labels and writes nothing" || bad "labels list" "$out"
+
+out=$(sl --create 2>&1); status=$?
+[ "$status" -eq 2 ] && [ ! -s "$STUB_CREATED" ] && ok "labels --create refuses without --yes" || bad "labels create no yes" "$out"
+
+out=$(sl --create --yes 2>&1); status=$?
+[ "$status" -eq 0 ] && [ "$(wc -l < "$STUB_CREATED" | tr -d ' ')" = 7 ] && ! grep -qx "status:ready" "$STUB_CREATED" && ok "labels --create --yes creates only the missing seven" || bad "labels create" "$out"
+
+: > "$STUB_CREATED"
+out=$(sl --create --yes 2>&1)
+[ ! -s "$STUB_CREATED" ] && ok "labels --create twice creates nothing the second time" || bad "labels idempotent" "$out"
+
+echo
+echo "$passed passed, $failed failed"
+[ "$failed" -eq 0 ]

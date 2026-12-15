@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+labels='status:triage|Scope and readiness are being established|ededed
+status:needs-input|A decision is required from the user|d93f0b
+status:ready|Acceptance criteria are actionable and dependencies are clear|0e8a16
+status:blocked|A dependency or external condition prevents progress|b60205
+status:in-progress|An agent or assignee is implementing it|1d76db
+status:in-review|A pull request is open and awaiting review|5319e7
+status:integrated|Merged into the initiative feature branch|fbca04
+status:done|Merged into the default branch|0e8a16'
+
+action=""
+confirmed=0
+repo=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --list) action=list; shift ;;
+    --create) action=create; shift ;;
+    --yes) confirmed=1; shift ;;
+    --repo) repo=${2:-}; shift 2 ;;
+    *) action=usage; shift ;;
+  esac
+done
+if [ -z "$action" ] || [ "$action" = usage ]; then
+  echo "usage: status-labels --list | --create --yes [--repo OWNER/NAME]" >&2
+  exit 2
+fi
+if [ "$action" = create ] && [ "$confirmed" -ne 1 ]; then
+  echo "status-labels: --create needs --yes, passed only after the user confirms" >&2
+  exit 2
+fi
+
+repo_args=()
+[ -z "$repo" ] || repo_args=(--repo "$repo")
+existing=$(gh label list ${repo_args[@]+"${repo_args[@]}"} --limit 200 --json name --jq '.[].name') || exit 1
+
+missing=0
+while IFS='|' read -r name description color; do
+  if printf '%s\n' "$existing" | grep -qxF "$name"; then
+    echo "exists  $name"
+    continue
+  fi
+  missing=$((missing + 1))
+  if [ "$action" = list ]; then
+    echo "missing $name"
+  else
+    gh label create "$name" ${repo_args[@]+"${repo_args[@]}"} --description "$description" --color "$color" >/dev/null || exit 1
+    echo "created $name"
+  fi
+done <<< "$labels"
+exit 0
