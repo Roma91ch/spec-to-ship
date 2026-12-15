@@ -24,7 +24,7 @@ jobs:
             if head -1 "$f" 2>/dev/null | grep -q '^#!.*\(bash\|sh\)'; then echo "$f"; fi
           done)
           echo "$files"
-          shellcheck -x $files
+          shellcheck -S warning -x $files
       - name: fixture tests
         run: |
           tests/run

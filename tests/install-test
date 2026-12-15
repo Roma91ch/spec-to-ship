@@ -36,7 +36,7 @@ fresh_target() {
 
 run() { (cd "$work/target" && "$work/src/install.sh" "$@"); }
 lock_sum() { shasum -a 256 "$work/target/.agents/workflow.lock" | cut -d' ' -f1; }
-tree_empty() { [ -z "$(ls -A "$work/target" | grep -v '^.git$')" ]; }
+tree_empty() { [ -z "$(find "$work/target" -mindepth 1 -maxdepth 1 ! -name .git)" ]; }
 target_check() { (cd "$work/target" && scripts/workflow-check); }
 
 fresh_src

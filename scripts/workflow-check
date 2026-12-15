@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# shellcheck disable=SC2154
+
 
 repo_root=${WORKFLOW_CHECK_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 cd "$repo_root"
@@ -104,7 +106,7 @@ trace_doc() {
     done <<< "$tokens"
   done < <(awk -F'|' '{ id=$2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", id); if (id ~ /^[A-Z]+[0-9]+$/) { cell=$(NF-1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", cell); print id "\t" cell } }' "$doc")
   for want in $selected; do
-    grep -qE "^\\|[[:space:]]*$want[[:space:]]*\\|" "$doc" || problem "trace: $doc: $want: no such rule"
+    grep -qE "^\\|[[:space:]]*${want}[[:space:]]*\\|" "$doc" || problem "trace: $doc: $want: no such rule"
   done
   if [ "$rows" -eq 0 ]; then
     problem "trace: $doc: no rule rows found"

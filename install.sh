@@ -184,7 +184,6 @@ done
 
 actions=$work/actions.tsv
 : > "$actions"
-conflicts=0
 skipped=0
 
 while IFS=$'\t' read -r kind from dest; do
