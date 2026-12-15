@@ -64,6 +64,10 @@ Then ask your agent to run `workflow-init`. It interviews you for the project's 
 
 A small SwiftUI app with one real spec-to-ship run, issues and pull requests included: [spec-to-ship-demo](https://github.com/Roma91ch/spec-to-ship-demo).
 
+- Spec and behavior doc: [umbrella issue 3](https://github.com/Roma91ch/spec-to-ship-demo/issues/3), children [4](https://github.com/Roma91ch/spec-to-ship-demo/issues/4), [5](https://github.com/Roma91ch/spec-to-ship-demo/issues/5), [6](https://github.com/Roma91ch/spec-to-ship-demo/issues/6).
+- Install and `workflow-init`: [pull request 1](https://github.com/Roma91ch/spec-to-ship-demo/pull/1).
+- Child pull requests: [7](https://github.com/Roma91ch/spec-to-ship-demo/pull/7), [8](https://github.com/Roma91ch/spec-to-ship-demo/pull/8), [9](https://github.com/Roma91ch/spec-to-ship-demo/pull/9); final pull request with the evidence map: [10](https://github.com/Roma91ch/spec-to-ship-demo/pull/10).
+
 ## Layout
 
 | Path | Holds |
