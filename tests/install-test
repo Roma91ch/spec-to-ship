@@ -115,7 +115,6 @@ out=$(run --update 2>&1); [ $? -eq 0 ] && ok "update twice is clean" || bad "upd
 echo "# local edit" >> "$work/target/.agents/skills/spec/SKILL.md"
 echo "# second shipped line" >> "$work/src/.agents/skills/spec/SKILL.md"
 cp "$work/target/.agents/skills/spec/SKILL.md" "$work/edited"
-lock_before=$(lock_sum)
 out=$(run --update 2>&1); status=$?
 [ "$status" -eq 2 ] && echo "$out" | grep -q "second shipped line" && cmp -s "$work/edited" "$work/target/.agents/skills/spec/SKILL.md" && ok "update skips a locally edited file and shows the diff" || bad "update edited" "$out"
 check "skipped file keeps its old lock hash" grep -q "file .* .agents/skills/spec/SKILL.md" "$work/target/.agents/workflow.lock"
