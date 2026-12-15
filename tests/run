@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+check=$here/../scripts/workflow-check
+fixture=$here/fixtures/clean
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+passed=0
+failed=0
+
+fresh() {
+  rm -rf "$work/tree"
+  cp -R "$fixture" "$work/tree"
+}
+
+expect_pass() {
+  local name=$1 out
+  if out=$(WORKFLOW_CHECK_ROOT="$work/tree" "$check" 2>&1); then
+    passed=$((passed + 1))
+    echo "ok   $name"
+  else
+    failed=$((failed + 1))
+    echo "FAIL $name: expected pass, got:"
+    echo "$out"
+  fi
+}
+
+expect_fail() {
+  local name=$1 pattern=$2 out
+  if out=$(WORKFLOW_CHECK_ROOT="$work/tree" "$check" 2>&1); then
+    failed=$((failed + 1))
+    echo "FAIL $name: expected failure, got pass"
+  elif printf '%s\n' "$out" | grep -qE "$pattern"; then
+    passed=$((passed + 1))
+    echo "ok   $name"
+  else
+    failed=$((failed + 1))
+    echo "FAIL $name: no line matching '$pattern' in:"
+    echo "$out"
+  fi
+}
+
+t=$work/tree
+
+expect_privacy() {
+  local name=$1 want=$2 pattern=${3:-} out status=0
+  out=$(WORKFLOW_CHECK_ROOT="$work/tree" "$check" privacy 2>&1) || status=$?
+  if [ "$want" = pass ] && [ "$status" -eq 0 ]; then
+    passed=$((passed + 1))
+    echo "ok   $name"
+  elif [ "$want" = fail ] && [ "$status" -ne 0 ] && printf '%s\n' "$out" | grep -qE "$pattern"; then
+    passed=$((passed + 1))
+    echo "ok   $name"
+  else
+    failed=$((failed + 1))
+    echo "FAIL $name: wanted $want, got status $status:"
+    echo "$out"
+  fi
+}
+
+
+fresh; expect_pass "clean tree"
+
+fresh; mkdir -p "$t/.agents/skills/beta"
+printf -- '---\nname: beta\ndescription: Unlinked.\n---\n' > "$t/.agents/skills/beta/SKILL.md"
+expect_fail "skill without agent symlink" "missing .claude/skills/beta"
+
+fresh; ln -sfn ../../.agents/skills/gone "$t/.claude/skills/alpha"
+expect_fail "broken symlink" "alpha is a broken symlink"
+
+fresh; rm "$t/.claude/skills/alpha"; mkdir "$t/.claude/skills/alpha"
+expect_fail "agent skill dir is a copy, not a symlink" "alpha is not a symlink"
+
+fresh; echo "acmeagent" >> "$t/.agents/workflow/agent-workflow.md"
+expect_fail "provider word in core file" "agent-workflow.md:[0-9]+: provider word"
+
+fresh; echo "more acmeagent" >> "$t/.agents/workflow/agents.md"
+expect_pass "provider word in an allowed file"
+
+fresh; echo "acmeproject" >> "$t/.agents/skills/alpha/SKILL.md"
+expect_fail "project word in core skill" "SKILL.md:[0-9]+: project word"
+
+fresh; echo "acmestack" >> "$t/.agents/workflow/agent-workflow.md"
+expect_fail "stack word in core file" "agent-workflow.md:[0-9]+: stack word"
+
+fresh; echo "acmestack again" >> "$t/.agents/packs/demo/README.md"
+expect_pass "stack word in a pack file"
+
+fresh; echo "acmeagent" >> "$t/.agents/packs/demo/README.md"
+expect_fail "provider word in a pack file" "README.md:[0-9]+: provider word"
+
+fresh; echo "acmeproject" >> "$t/.agents/packs/demo/README.md"
+expect_fail "project word in a pack file" "README.md:[0-9]+: project word"
+
+fresh; echo "  note: acmeagent" >> "$t/.agents/skills/alpha/agents/x.yaml"
+expect_fail "provider word in a core skill agents yaml" "x.yaml:[0-9]+: provider word"
+
+fresh; sed -i.bak 's/^name: alpha/name: other/' "$t/.agents/skills/alpha/SKILL.md"
+expect_fail "frontmatter name differs from folder" "name 'other' does not match folder 'alpha'"
+
+fresh; sed -i.bak '/^description:/d' "$t/.agents/skills/alpha/SKILL.md"
+expect_fail "frontmatter description missing" "description missing"
+
+fresh; sed -i.bak 's/^description: .*/description:\n  A folded fixture description./' "$t/.agents/skills/alpha/SKILL.md"
+expect_pass "multi-line description"
+
+fresh; echo "[gone](missing.md)" >> "$t/.agents/workflow/agent-workflow.md"
+expect_fail "broken link in a core file" "broken link 'missing.md'"
+
+fresh; echo "[gone](nowhere.md)" >> "$t/.agents/packs/demo/README.md"
+expect_fail "broken link in a pack file" "broken link 'nowhere.md'"
+
+fresh; rm -rf "$t/.agents/skills/alpha" "$t/.claude/skills/alpha"
+expect_fail "core skill folder missing" "missing core skill .agents/skills/alpha"
+
+fresh; echo "more acmestack" >> "$t/.agents/skills/gamma/SKILL.md"
+expect_pass "stack word in a pack skill"
+
+fresh; echo "acmeproject" >> "$t/.agents/skills/gamma/SKILL.md"
+expect_fail "project word in a pack skill" "gamma/SKILL.md:[0-9]+: project word"
+
+fresh; echo "acmeagent" >> "$t/.agents/skills/gamma/SKILL.md"
+expect_fail "provider word in a pack skill" "gamma/SKILL.md:[0-9]+: provider word"
+
+write_doc() {
+  printf '# Behavior\n\n| ID | Rule | Test |\n| --- | --- | --- |\n%s\n' "$1" > "$t/doc.md"
+}
+
+expect_trace_pass() {
+  local name=$1 out
+  shift
+  if out=$(WORKFLOW_CHECK_ROOT="$work/tree" "$check" trace doc.md "$@" 2>&1); then
+    passed=$((passed + 1))
+    echo "ok   $name"
+  else
+    failed=$((failed + 1))
+    echo "FAIL $name: expected pass, got:"
+    echo "$out"
+  fi
+}
+
+expect_trace_fail() {
+  local name=$1 pattern=$2 out
+  shift 2
+  if out=$(WORKFLOW_CHECK_ROOT="$work/tree" "$check" trace doc.md "$@" 2>&1); then
+    failed=$((failed + 1))
+    echo "FAIL $name: expected failure, got pass"
+  elif printf '%s\n' "$out" | grep -qE "$pattern"; then
+    passed=$((passed + 1))
+    echo "ok   $name"
+  else
+    failed=$((failed + 1))
+    echo "FAIL $name: no line matching '$pattern' in:"
+    echo "$out"
+  fi
+}
+
+fresh; write_doc '| R1 | Renders | `test_widget_renders` |
+| R2 | Reviewed by a human | manual: reviewed on the sample run |
+| R3 | A path counts | `tests/widget_test.sh` |
+| R4 | Escaped \| pipe in the rule | `test_widget_renders()` |'
+expect_trace_pass "trace: tests, manual evidence, path and escaped pipe"
+
+fresh; write_doc '| R1 | Renders | `test_widget_missing` |'
+expect_trace_fail "trace: missing test" "R1: test 'test_widget_missing' not found"
+
+fresh; write_doc '| R1 | Renders | `.agents/skills/alpha` |'
+expect_trace_fail "trace: existing path outside the test folders" "R1: test '.agents/skills/alpha' not found"
+
+fresh; write_doc '| R1 | Renders | pending |'
+expect_trace_fail "trace: bare word without backticks" "R1: no test and no manual evidence"
+
+fresh; write_doc '| R1 | Renders |  |'
+expect_trace_fail "trace: empty test cell" "R1: no test and no manual evidence"
+
+fresh; write_doc '| R1 | Renders | manual: pending |'
+expect_trace_fail "trace: pending manual evidence" "R1: manual evidence is empty or pending"
+
+fresh; write_doc '| R1 | Renders | manual: |'
+expect_trace_fail "trace: empty manual evidence" "R1: manual evidence is empty or pending"
+
+fresh; write_doc '| R1 | Ok | `test_widget_renders` |
+| R2 | Bad | `nothing_here` |
+| R3 | Bad too | manual: pending |'
+expect_trace_fail "trace: lists every failing rule" "R3: manual evidence"
+
+fresh; write_doc '| R1 | Ok | `test_widget_renders` |
+| R2 | Later phase | manual: pending |'
+expect_trace_pass "trace: selector skips rules outside the delivery" R1
+expect_trace_fail "trace: selector still fails a selected rule" "R2: manual evidence" R1 R2
+expect_trace_fail "trace: selector rejects an unknown rule" "R9: no such rule" R1 R9
+
+fresh; printf '# No table\n' > "$t/doc.md"
+expect_trace_fail "trace: doc without rule rows" "no rule rows found"
+
+fresh
+expect_privacy "privacy: clean tree" pass
+
+fresh; echo "see /Users/someone/work" > "$t/note.md"
+expect_privacy "privacy: local path" fail "note.md:1: private content"
+
+fresh; echo "mail me at a.b@example.com" > "$t/note.md"
+expect_privacy "privacy: email" fail "note.md:1: private content"
+
+fresh; echo "tracked in #123" > "$t/note.md"
+expect_privacy "privacy: private issue reference" fail "note.md:1: private content"
+
+fresh; echo "owned by AcmeOwner" > "$t/note.md"
+expect_privacy "privacy: owner handle, any case" fail "note.md:1: private content"
+
+fresh; echo "install from github.com/acmeowner/public-repo" > "$t/note.md"
+expect_privacy "privacy: public repository URL is allowed" pass
+
+fresh; echo "see /Users/someone/work" > "$t/skipped.txt"
+expect_privacy "privacy: skipped file" pass
+
+echo
+echo "$passed passed, $failed failed"
+[ "$failed" -eq 0 ]

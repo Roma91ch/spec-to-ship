@@ -1,0 +1,4 @@
+interface:
+  display_name: "Triage Issue"
+  short_description: "Turn a GitHub issue into actionable work"
+  default_prompt: "Use $triage-issue to assess and prepare this GitHub issue."

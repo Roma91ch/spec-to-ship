@@ -1,0 +1,272 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root=${WORKFLOW_CHECK_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
+cd "$repo_root"
+
+conf=.agents/workflow-check.conf
+if [ ! -f "$conf" ]; then
+  echo "workflow-check: missing $conf"
+  exit 1
+fi
+# shellcheck source=/dev/null
+. "$conf"
+
+shopt -s dotglob nullglob
+
+problem_count=0
+skill_count=0
+
+problem() {
+  echo "workflow-check: $*"
+  problem_count=$((problem_count + 1))
+}
+
+check_words() {
+  local file=$1 kind=$2 words=$3 hit
+  [ -n "$words" ] || return 0
+  while IFS= read -r hit; do
+    problem "$file:${hit%%:*}: $kind word '${hit#*:}'"
+  done < <(grep -noiE "$words" "$file" || true)
+}
+
+in_list() {
+  local item=$1 list=$2 entry
+  for entry in $list; do
+    [ "$entry" = "$item" ] && return 0
+  done
+  return 1
+}
+
+in_test_paths() {
+  local token=${1#./} root
+  for root in $test_paths; do
+    case "$token" in
+      "$root" | "$root"/*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+trace_doc() {
+  local doc=$1 selected=${2:-} id cell rows=0 token search_paths path found want
+  if [ ! -f "$doc" ]; then
+    problem "trace: no such doc '$doc'"
+    return
+  fi
+  search_paths=""
+  for path in $test_paths; do
+    [ -e "$path" ] && search_paths="$search_paths $path"
+  done
+  while IFS=$'\t' read -r id cell; do
+    if [ -n "$selected" ] && ! in_list "$id" "$selected"; then
+      continue
+    fi
+    rows=$((rows + 1))
+    if [ -z "$cell" ]; then
+      problem "trace: $doc: $id: no test and no manual evidence"
+      continue
+    fi
+    case "$cell" in
+      manual:*)
+        evidence=${cell#manual:}
+        evidence=$(printf '%s' "$evidence" | sed 's/^[[:space:]]*//')
+        if [ -z "$evidence" ] || [ "$(printf '%s' "$evidence" | tr '[:upper:]' '[:lower:]')" = pending ]; then
+          problem "trace: $doc: $id: manual evidence is empty or pending"
+        fi
+        continue
+        ;;
+    esac
+    tokens=$(printf '%s' "$cell" | grep -oE '`[^`]+`' | tr -d '`' || true)
+    if [ -z "$tokens" ]; then
+      if [ -e "$cell" ]; then
+        tokens=$cell
+      else
+        problem "trace: $doc: $id: no test and no manual evidence"
+        continue
+      fi
+    fi
+    while IFS= read -r token; do
+      token=${token%\(\)}
+      found=0
+      if [ -e "$token" ]; then
+        in_test_paths "$token" && found=1
+      elif [ -n "$search_paths" ]; then
+        # shellcheck disable=SC2086
+        grep -rqwF -- "$token" $search_paths 2>/dev/null && found=1
+      fi
+      [ "$found" -eq 1 ] || problem "trace: $doc: $id: test '$token' not found"
+    done <<< "$tokens"
+  done < <(awk -F'|' '{ id=$2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", id); if (id ~ /^[A-Z]+[0-9]+$/) { cell=$(NF-1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", cell); print id "\t" cell } }' "$doc")
+  for want in $selected; do
+    grep -qE "^\\|[[:space:]]*$want[[:space:]]*\\|" "$doc" || problem "trace: $doc: $want: no such rule"
+  done
+  if [ "$rows" -eq 0 ]; then
+    problem "trace: $doc: no rule rows found"
+  fi
+  trace_rows=$rows
+}
+
+privacy_gate() {
+  local file hit scanned=0
+  if git rev-parse --git-dir >/dev/null 2>&1; then
+    files=$(git ls-files --cached --others --exclude-standard)
+  else
+    files=$(find . -type f -not -path './.git/*' | sed 's#^\./##')
+  fi
+  while IFS= read -r file; do
+    [ -f "$file" ] || continue
+    in_list "$file" "${private_skip:-}" && continue
+    grep -qI . "$file" 2>/dev/null || continue
+    scanned=$((scanned + 1))
+    while IFS= read -r hit; do
+      problem "privacy: $file:${hit%%:*}: private content '${hit#*:}'"
+    done < <(sed -E "s#${private_allow:-^\$}##g" "$file" | grep -noiE "${private_words:-^\$}" || true)
+  done <<< "$files"
+  privacy_files=$scanned
+}
+
+if [ "${1:-}" = privacy ]; then
+  privacy_files=0
+  privacy_gate
+  if [ "$problem_count" -ne 0 ]; then
+    exit 1
+  fi
+  echo "workflow-check: privacy: $privacy_files files clean"
+  exit 0
+fi
+
+if [ "${1:-}" = trace ]; then
+  [ -n "${2:-}" ] || { echo "usage: workflow-check trace <doc> [rule-id ...]"; exit 2; }
+  trace_rows=0
+  trace_doc "$2" "${*:3}"
+  if [ "$problem_count" -ne 0 ]; then
+    exit 1
+  fi
+  echo "workflow-check: trace $2: $trace_rows rules OK"
+  exit 0
+fi
+
+for agent_skill in .agents/skills/*; do
+  [ -d "$agent_skill" ] || continue
+  skill_name=${agent_skill##*/}
+  skill_count=$((skill_count + 1))
+  for dir in $agent_skill_dirs; do
+    if [ ! -e "$dir/$skill_name" ] && [ ! -L "$dir/$skill_name" ]; then
+      problem "missing $dir/$skill_name"
+    fi
+  done
+done
+
+for dir in $agent_skill_dirs; do
+  for link in "$dir"/*; do
+    skill_name=${link##*/}
+    agent_skill=".agents/skills/$skill_name"
+    if [ ! -d "$link" ] && [ ! -L "$link" ]; then
+      if [ -d "$agent_skill" ]; then
+        problem "$link is not a symlink"
+      fi
+      continue
+    fi
+    [ -d "$agent_skill" ] || problem "missing $agent_skill"
+    if [ ! -L "$link" ]; then
+      problem "$link is not a symlink"
+      continue
+    fi
+    if [ ! -e "$link" ]; then
+      problem "$link is a broken symlink"
+      continue
+    fi
+    if [ ! "$link" -ef "$agent_skill" ]; then
+      problem "$link does not resolve to $agent_skill"
+    fi
+  done
+done
+
+for agent_skill in .agents/skills/*; do
+  [ -d "$agent_skill" ] || continue
+  skill_file=$agent_skill/SKILL.md
+  skill_name=${agent_skill##*/}
+  if [ ! -f "$skill_file" ]; then
+    problem "$skill_file: missing SKILL.md"
+    continue
+  fi
+  if [ "$(sed -n 1p "$skill_file")" != "---" ]; then
+    problem "$skill_file: frontmatter must start on line 1"
+    continue
+  fi
+  frontmatter=$(awk 'NR>1 && /^---[[:space:]]*$/ {exit} NR>1 {print}' "$skill_file")
+  name=$(printf '%s\n' "$frontmatter" | sed -n 's/^name:[[:space:]]*//p' | head -1 | tr -d "\"'")
+  if [ "$name" != "$skill_name" ]; then
+    problem "$skill_file: name '$name' does not match folder '$skill_name'"
+  fi
+  if ! printf '%s\n' "$frontmatter" | awk '/^description:/ {found=1; rest=$0; sub(/^description:[[:space:]]*/, "", rest); if (rest != "") ok=1; next} found && !ok && /^[[:space:]]+[^[:space:]]/ {ok=1} END {exit !ok}'; then
+    problem "$skill_file: description missing"
+  fi
+done
+
+core_files=()
+for file in .agents/workflow/*.md; do
+  core_files+=("$file")
+done
+for skill in $core_skills; do
+  if [ ! -d ".agents/skills/$skill" ]; then
+    problem "missing core skill .agents/skills/$skill"
+    continue
+  fi
+  while IFS= read -r file; do
+    core_files+=("$file")
+  done < <(find ".agents/skills/$skill" -type f | sort)
+done
+
+pack_files=()
+while IFS= read -r file; do
+  pack_files+=("$file")
+done < <(find .agents/packs -type f 2>/dev/null | sort)
+
+for file in ${core_files[@]+"${core_files[@]}"}; do
+  if ! in_list "${file##*/}" "$provider_allowed"; then
+    check_words "$file" provider "$provider_words"
+  fi
+  check_words "$file" project "$project_words"
+  check_words "$file" stack "$stack_words"
+done
+
+for file in ${pack_files[@]+"${pack_files[@]}"}; do
+  check_words "$file" provider "$provider_words"
+  check_words "$file" project "$project_words"
+done
+
+for skill in ${pack_skills:-}; do
+  found_dirs=$(ls -d ".agents/skills/$skill" .agents/packs/*/skills/"$skill" 2>/dev/null || true)
+  if [ -z "$found_dirs" ]; then
+    problem "missing pack skill $skill"
+    continue
+  fi
+  while IFS= read -r file; do
+    check_words "$file" provider "$provider_words"
+    check_words "$file" project "$project_words"
+  done < <(for dir in $found_dirs; do find "$dir" -type f; done | sort)
+done
+
+for file in ${core_files[@]+"${core_files[@]}"} ${pack_files[@]+"${pack_files[@]}"}; do
+  case "$file" in *.md) ;; *) continue ;; esac
+  while IFS= read -r target; do
+    target=${target#](}
+    target=${target%)}
+    target=${target%% *}
+    target=${target%%#*}
+    case "$target" in
+      '' | http://* | https://* | mailto:* | *'<'* | *'{'*) continue ;;
+    esac
+    if [ ! -e "$(dirname "$file")/$target" ]; then
+      problem "$file: broken link '$target'"
+    fi
+  done < <(grep -oE '\]\([^)]+\)' "$file" || true)
+done
+
+if [ "$problem_count" -ne 0 ]; then
+  exit 1
+fi
+
+echo "workflow-check: $skill_count skills OK"

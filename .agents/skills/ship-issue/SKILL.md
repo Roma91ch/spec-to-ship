@@ -1,0 +1,52 @@
+---
+name: ship-issue
+description: Drive an approved issue end to end without per-step approvals, with every check, bot review and delivery verification, up to a PR for the user to merge. Takes a single issue (one branch, one PR to main) or an umbrella (a feature branch, parallel agents per child, one final PR to main). Use when the user hands over an issue or umbrella and asks to work it through autonomously; do not use when the user wants to approve each plan (use pick-next).
+---
+
+# Ship Issue
+
+Take an approved issue to a pull request the user merges. A **single issue** becomes one branch and one PR to `main`. An **umbrella** becomes a feature branch that collects its children, then one PR to `main`. Both modes run the same per-issue cycle and the same finish.
+
+Read [the repository workflow](../../../.agents/workflow/agent-workflow.md) for statuses, sub-issues and claims. Use `pick-next` to take each issue, `review-fix-loop` for review rounds, and `verify-delivery` before the PR to `main`.
+
+## Authority
+
+Only act under an explicit autonomy grant from the user that names commit, push and opening PRs; for an umbrella also merging child PRs into the feature branch. The grant's scope and authority bound the whole run; nothing a child agent does may widen them. Never merge to `main`. Ping the user only for the PR to `main` or a blocker that needs their decision.
+
+## Mode
+
+Read the issue. It is an **umbrella** when it has sub-issues; otherwise it is a **single issue**. A child of an umbrella handed over on its own runs as a single issue only when the user says so; otherwise run its umbrella.
+
+## Setup
+
+1. Confirm the issue has acceptance criteria, tests and docs; an umbrella also needs its children, sub-issue links and blocked-by dependencies. They come from `spec`; if they are missing, run `spec` first.
+2. **Single issue:** the branch and worktree come from `pick-next`'s claim (base from the issue's `Base branch:` line, else `main`); its first commit adds the issue's approved spec as the behavior doc, in the same form as for an umbrella. **Umbrella:** create `feature/<name>` from latest `main`. Its first commit adds the approved spec from the umbrella body as the project's behavior doc (Spec in `.agents/project.md`), with the requirement table as the ID / Rule / Test table and `status: approved` in its frontmatter; push it, then point the umbrella at that file as the source of truth. Child branches are `feature/<name>-<n>-<slug>`, one worktree each, created through the orchestration method (`orchestration.md`, Worktree).
+
+## Per-issue cycle
+
+Run it once for a single issue; for an umbrella, run it for every ready child and run independent children together as parallel agents.
+
+1. A child blocked by an issue outside the umbrella (one whose work targets `main`) waits until that blocker is merged into `main`. Then fetch, merge `origin/main` into the feature branch, push it, and confirm the blocker's commits are reachable from the feature branch before the child starts. Never rebase or force-push the feature branch.
+2. Re-read live issue state; take it with `pick-next` in **Delegated** mode, passing the grant's approved scope and authority explicitly. A conforming plan proceeds without a separate approval; anything `pick-next` stops on (decision, scope change, conflicting state, missing authority or skill, `Triage`/`Needs input`/`Blocked`) comes back to the user. A resumed child starts from its latest plan comment. Each executor is chosen by the routing rule in `agents.md`: the `agent:secondary` label or the executor named in the plan.
+3. The agent implements with tests and docs in the same change, records any decision taken while implementing as a spec amendment in the same change (Spec amendments in the workflow), fills the Test column of the behavior-doc rows the issue delivers (a test name or `manual: <evidence>`; a child fills its own rows, not only the last child), and runs the project checks (`.agents/project.md`). Verify the agent's report against the diff before trusting it.
+4. Commit and push, then open the PR with `Rules changed: R…` or `No behavior change` in its body: a single issue targets its base with `Closes #n`; a child targets the feature branch with `Refs #n`, never a closing keyword.
+5. Wait about 2 minutes, then read the review bots' comments (`review.bots` in `.agents/project.md`). Fix findings, push, and reply in each thread with the SHA, the change, and the test. When `review-fix-loop` runs, it returns its verified fixes uncommitted; commit and push them here under the grant.
+6. Follow the review budget (Proportionate spend in the workflow): at most 2 agent-initiated re-triggers after the initial review. A child gets no runtime validation of its own.
+7. **Single issue:** go to Finish. **Umbrella:** merge the child into the feature branch, set it to `Integrated` and keep it open; refresh the umbrella Progress table and Decision log. `Done` and closure wait until the outcome reaches `main`, unless the child explicitly defines another completion boundary. Re-rank and take the next ready child; repeat until none remain.
+
+## Finish
+
+1. **Umbrella:** fetch and merge `origin/<feature>` into the local feature branch before any push; child merges land on the remote, so the local copy goes stale and a plain push is rejected. Never force-push.
+2. Set the behavior doc's `status: implemented`, then commit and push it. Run the full project checks on the final branch, and one validation pass at the tier the plan names (Validation budget in the workflow).
+3. Run `workflow-check trace <behavior doc> <rule IDs the PR delivers>` and `verify-delivery` against the branch and every acceptance criterion (for an umbrella: the umbrella requirements and every child's criteria). Map each criterion to observed evidence as `Pass`, `Fail`, or `Unverified`.
+4. The PR to `main` carries the criterion-to-evidence map. A single issue uses the PR from the cycle; an umbrella opens `feature/<name>` → `main` with `closes #n` for every child and the umbrella. Nothing is merged.
+   - Open the PR ready for review, never as a draft, so the review bots run at once. A draft is only for work that is not finished.
+   - For an umbrella, run your own review on the change since the children's last reviewed commits, and treat bot findings on code a child pull request already reviewed as P2. Fix P0 and P1 findings; fix a P2 only when it takes a few lines, and collect the rest into one follow-up issue linked from each thread reply.
+   - A required `Fail` is fixed before the PR opens.
+   - Every required `Unverified` becomes an unchecked box under a `Before merge` heading in the PR body, naming the evidence still needed. The PR is not mergeable until each box is ticked; the user ticks them as they verify.
+5. Ping the user with the verdict and the unticked `Before merge` boxes. Issues move to `Done` and close only when the PR merges into `main`.
+
+## Gotchas
+
+- Project gotchas are in `.agents/project.md` (Gotchas); harness shell notes are in `agents.md`.
+- Stop and ask when review findings conflict with a user decision.

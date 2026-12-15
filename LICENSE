@@ -22,6 +22,6 @@ SOFTWARE.
 
 Credits
 
-Some skills adapt ideas from Matt Pocock's skills collection
-(https://github.com/mattpocock/skills, MIT licence): the grilling interview
-behind `spec`, the writing-for-agents guidance and the domain glossary habit.
+The writing guidance in the skills and the glossary and ADR habits adapt ideas
+from Matt Pocock's skills collection (https://github.com/mattpocock/skills,
+MIT licence).

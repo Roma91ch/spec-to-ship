@@ -1,0 +1,4 @@
+interface:
+  display_name: "Verify Delivery"
+  short_description: "Verify implementation against issue criteria"
+  default_prompt: "Use $verify-delivery to verify this change against its issue."
