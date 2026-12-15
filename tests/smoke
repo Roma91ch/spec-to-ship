@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+install=$here/../install.sh
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+make_fixture() {
+  local dir=$1
+  mkdir -p "$dir/src"
+  git -C "$dir" init -q
+  printf '{ "name": "demo", "scripts": { "test": "echo ok" } }\n' > "$dir/package.json"
+  printf 'console.log("hello");\n' > "$dir/src/index.js"
+}
+
+echo "no pack, non-iOS fixture"
+make_fixture "$work/plain"
+"$install" --target "$work/plain"
+(cd "$work/plain" && scripts/workflow-check)
+
+echo "iOS pack with the claude-code adapter"
+make_fixture "$work/ios"
+"$install" --target "$work/ios" --pack ios --agent claude-code
+(cd "$work/ios" && scripts/workflow-check)
+test -f "$work/ios/.claude/skills/device-validation/SKILL.md"
+
+echo "update is clean"
+"$install" --target "$work/ios" --update
+
+echo "smoke test passed"

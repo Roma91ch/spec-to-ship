@@ -21,3 +21,15 @@ Three kinds of file, three rules:
 Pack skills live under `.agents/packs/<pack>/skills/` here and are installed into `.agents/skills/` in the target, where agents look for them. `.agents/workflow-check.installed` carries the pack skills, stack words and agent skill folders, so the project's own `workflow-check.conf` never needs editing when a pack or agent is added.
 
 `INSTALL_GH_BIN` and `INSTALL_FAIL_AFTER` are test hooks.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`, with the default token only (no secrets):
+
+| Job | Runs |
+| --- | --- |
+| `checks` | `workflow-check`, the privacy gate, `shellcheck` on every shell script, and the fixture tests (`tests/run`, `tests/install-test`, `tests/workflow-init-test`) |
+| `links` | Markdown link check with retries (`lychee`), fixtures excluded |
+| `smoke` | `tests/smoke` on Ubuntu and macOS: install with no pack into a non-iOS fixture, install the iOS pack with the Claude Code adapter, run `workflow-check` in each target, then `--update` |
+
+Add a URL regular expression to `.lycheeignore` to allowlist a link the checker cannot reach.

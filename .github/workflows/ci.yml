@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: workflow-check
+        run: scripts/workflow-check
+      - name: privacy gate
+        run: scripts/workflow-check privacy
+      - name: shellcheck
+        run: |
+          files=$(git ls-files | while read -r f; do
+            case "$f" in tests/fixtures/*) continue ;; esac
+            if head -1 "$f" 2>/dev/null | grep -q '^#!.*\(bash\|sh\)'; then echo "$f"; fi
+          done)
+          echo "$files"
+          shellcheck -S warning -x $files
+      - name: fixture tests
+        run: |
+          tests/run
+          tests/install-test
+          tests/workflow-init-test
+
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Markdown links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --max-retries 3 --retry-wait-time 5 --timeout 20 --exclude-path tests/fixtures --no-progress '**/*.md'
+          fail: true
+
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer smoke test
+        run: tests/smoke
