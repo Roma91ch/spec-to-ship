@@ -1,5 +1,7 @@
 # spec-to-ship
 
+[![CI](https://github.com/Roma91ch/spec-to-ship/actions/workflows/ci.yml/badge.svg)](https://github.com/Roma91ch/spec-to-ship/actions/workflows/ci.yml)
+
 A spec-driven delivery workflow for coding agents: idea, spec, tickets, pull requests and verified delivery, with approval gates and evidence at each step.
 
 Work in progress. The first import, installer and documentation land in follow-up pull requests.
