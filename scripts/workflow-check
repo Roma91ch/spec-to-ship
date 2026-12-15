@@ -11,6 +11,11 @@ if [ ! -f "$conf" ]; then
 fi
 # shellcheck source=/dev/null
 . "$conf"
+installed=.agents/workflow-check.installed
+if [ -f "$installed" ]; then
+  # shellcheck source=/dev/null
+  . "$installed"
+fi
 
 shopt -s dotglob nullglob
 
