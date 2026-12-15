@@ -4,7 +4,7 @@ set -uo pipefail
 repo=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --repo) repo=${2:-}; shift 2 ;;
+    --repo) [ $# -ge 2 ] || { echo "health-check: --repo needs OWNER/NAME" >&2; exit 2; }; repo=$2; shift 2 ;;
     *) echo "usage: health-check [--repo OWNER/NAME]" >&2; exit 2 ;;
   esac
 done
@@ -36,8 +36,11 @@ else
     report fail repository "no GitHub repository found; pass --repo OWNER/NAME"
   else
     report ok repository "$repo"
-    issue=$(gh issue list --repo "$repo" --state all --limit 1 --json number --jq '.[0].number // empty' 2>/dev/null || true)
-    if [ -z "$issue" ]; then
+    issue=$(gh issue list --repo "$repo" --state all --limit 1 --json number --jq '.[0].number // empty' 2>/dev/null)
+    issue_status=$?
+    if [ "$issue_status" -ne 0 ]; then
+      report fail issues "could not list issues in $repo"
+    elif [ -z "$issue" ]; then
       report warn sub-issues "unverified: the repository has no issues yet"
       report warn dependencies "unverified: the repository has no issues yet"
     else

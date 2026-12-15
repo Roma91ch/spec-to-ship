@@ -17,7 +17,7 @@ cat > "$work/bin/gh" <<'STUB'
 case "$1 $2" in
   "auth status") [ "${STUB_AUTH:-1}" = 1 ] ;;
   "repo view") echo "acme/widgets" ;;
-  "issue list") [ "${STUB_NO_ISSUES:-0}" = 1 ] || echo 7 ;;
+  "issue list") [ "${STUB_ISSUE_FAIL:-0}" = 1 ] && exit 1; [ "${STUB_NO_ISSUES:-0}" = 1 ] || echo 7 ;;
   "label list") cat "$STUB_LABELS" ;;
   "label create") echo "$3" >> "$STUB_LABELS"; echo "$3" >> "$STUB_CREATED" ;;
   "api repos/acme/widgets/issues/7/sub_issues") [ "${STUB_NO_SUBISSUES:-0}" != 1 ] ;;
@@ -55,6 +55,14 @@ out=$(STUB_NO_SUBISSUES=1 hc 2>&1); status=$?
 
 out=$(STUB_NO_ISSUES=1 hc 2>&1); status=$?
 [ "$status" -eq 0 ] && echo "$out" | grep -q "^warn sub-issues: unverified" && ok "health check warns when there is no issue to probe" || bad "health check no issues" "$out"
+
+out=$(STUB_ISSUE_FAIL=1 hc 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q "^fail issues" && ! echo "$out" | grep -q "no issues yet" && ok "a failed issue query is not reported as an empty repository" || bad "issue query failure" "$out"
+
+out=$(hc --repo 2>&1 </dev/null); status=$?
+[ "$status" -eq 2 ] && ok "health check rejects a trailing --repo" || bad "health check trailing --repo" "$out"
+out=$(sl --list --repo 2>&1 </dev/null); status=$?
+[ "$status" -eq 2 ] && ok "status-labels rejects a trailing --repo" || bad "status-labels trailing --repo" "$out"
 
 mv "$work/target/.agents/workflow.lock" "$work/lock.bak"
 out=$(hc 2>&1); status=$?
