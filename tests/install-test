@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+repo=$here/..
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+passed=0
+failed=0
+
+ok() { passed=$((passed + 1)); echo "ok   $1"; }
+bad() { failed=$((failed + 1)); echo "FAIL $1${2:+: $2}"; }
+
+check() {
+  local name=$1
+  shift
+  if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi
+}
+
+fresh_src() {
+  rm -rf "$work/src"
+  mkdir -p "$work/src"
+  (cd "$repo" && git ls-files --cached --others --exclude-standard | while IFS= read -r f; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    mkdir -p "$work/src/$(dirname "$f")"
+    cp -PR "$f" "$work/src/$f"
+  done)
+}
+
+fresh_target() {
+  rm -rf "$work/target"
+  mkdir -p "$work/target"
+  git -C "$work/target" init -q
+}
+
+run() { (cd "$work/target" && "$work/src/install.sh" "$@"); }
+lock_sum() { shasum -a 256 "$work/target/.agents/workflow.lock" | cut -d' ' -f1; }
+tree_empty() { [ -z "$(ls -A "$work/target" | grep -v '^.git$')" ]; }
+target_check() { (cd "$work/target" && scripts/workflow-check); }
+
+fresh_src
+
+fresh_target
+run >/dev/null 2>&1
+check "core only: installs and workflow-check passes" target_check
+check "core only: no pack folder" test ! -d "$work/target/.agents/packs"
+check "core only: lock has the core files" grep -q "file .* .agents/skills/spec/SKILL.md" "$work/target/.agents/workflow.lock"
+check "core only: project config created" test -f "$work/target/.agents/project.md"
+check "core only: local environment is ignored" grep -qx ".agents/environment.local.md" "$work/target/.gitignore"
+
+fresh_target
+out=$(run --pack nope 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q "available packs: ios" && tree_empty && ok "unknown pack fails with the list and writes nothing" || bad "unknown pack" "$out"
+
+fresh_target
+out=$(run --agent nope 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q "available agents" && tree_empty && ok "unknown agent fails and writes nothing" || bad "unknown agent" "$out"
+
+rm -rf "$work/plain"; mkdir "$work/plain"
+out=$("$work/src/install.sh" --target "$work/plain" 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q "not a git repository" && [ -z "$(ls -A "$work/plain")" ] && ok "not a git repository fails and writes nothing" || bad "not a git repository" "$out"
+
+fresh_target
+out=$(INSTALL_GH_BIN=gh-not-installed run 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q "gh" && tree_empty && ok "missing gh fails and writes nothing" || bad "missing gh" "$out"
+
+fresh_target
+run --pack ios --agent claude-code >/dev/null 2>&1
+check "ios + claude-code: workflow-check passes" target_check
+check "ios + claude-code: pack skill installed where agents find it" test -f "$work/target/.agents/skills/device-validation/SKILL.md"
+check "ios + claude-code: symlink resolves" test -f "$work/target/.claude/skills/device-validation/SKILL.md"
+check "ios + claude-code: pack docs installed" test -f "$work/target/.agents/packs/ios/tiers.md"
+check "ios + claude-code: installed config lists the pack skills" grep -q "device-validation" "$work/target/.agents/workflow-check.installed"
+
+fresh_target
+run --agent codex >/dev/null 2>&1
+check "codex only: workflow-check passes" target_check
+check "codex only: adapter metadata overlaid" test -f "$work/target/.agents/skills/pick-next/agents/openai.yaml"
+check "codex only: no claude folder" test ! -e "$work/target/.claude"
+
+fresh_target
+run --pack ios --agent claude-code >/dev/null 2>&1
+before=$(lock_sum)
+out=$(run --pack ios --agent claude-code 2>&1); status=$?
+[ "$status" -eq 0 ] && [ "$before" = "$(lock_sum)" ] && ! echo "$out" | grep -qE "^(create|update|overwrite|restore):" && ok "reinstall is idempotent" || bad "reinstall" "$out"
+
+fresh_target
+run >/dev/null 2>&1
+run --pack ios >/dev/null 2>&1
+check "adding a pack later: pack skill present and workflow-check passes" target_check
+
+fresh_target
+run >/dev/null 2>&1
+echo "local note" >> "$work/target/.agents/project.md"
+echo "# changed shipped line" >> "$work/src/.agents/skills/spec/SKILL.md"
+out=$(run --update 2>&1); status=$?
+[ "$status" -eq 0 ] && grep -q "changed shipped line" "$work/target/.agents/skills/spec/SKILL.md" && ok "update replaces an unedited core file" || bad "update unedited" "$out"
+check "update leaves project config alone" grep -q "local note" "$work/target/.agents/project.md"
+out=$(run --update 2>&1); [ $? -eq 0 ] && ok "update twice is clean" || bad "update twice" "$out"
+
+echo "# local edit" >> "$work/target/.agents/skills/spec/SKILL.md"
+echo "# second shipped line" >> "$work/src/.agents/skills/spec/SKILL.md"
+cp "$work/target/.agents/skills/spec/SKILL.md" "$work/edited"
+lock_before=$(lock_sum)
+out=$(run --update 2>&1); status=$?
+[ "$status" -eq 2 ] && echo "$out" | grep -q "second shipped line" && cmp -s "$work/edited" "$work/target/.agents/skills/spec/SKILL.md" && ok "update skips a locally edited file and shows the diff" || bad "update edited" "$out"
+check "skipped file keeps its old lock hash" grep -q "file .* .agents/skills/spec/SKILL.md" "$work/target/.agents/workflow.lock"
+out=$(run --update --force 2>&1); status=$?
+[ "$status" -eq 0 ] && grep -q "second shipped line" "$work/target/.agents/skills/spec/SKILL.md" && ! grep -q "local edit" "$work/target/.agents/skills/spec/SKILL.md" && ok "update --force overwrites the edit" || bad "update force" "$out"
+
+fresh_target
+run >/dev/null 2>&1
+out=$(run --update --dry-run 2>&1); [ $? -eq 0 ] && ok "dry run succeeds" || bad "dry run" "$out"
+
+fresh_target
+mkdir -p "$work/target/.agents/skills/spec"
+echo "mine" > "$work/target/.agents/skills/spec/SKILL.md"
+out=$(run 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q ".agents/skills/spec/SKILL.md" && [ "$(cat "$work/target/.agents/skills/spec/SKILL.md")" = mine ] && [ ! -e "$work/target/.agents/workflow.lock" ] && ok "unmanaged file in the way aborts before any write" || bad "unmanaged conflict" "$out"
+out=$(run --force 2>&1); status=$?
+[ "$status" -eq 0 ] && ! grep -qx mine "$work/target/.agents/skills/spec/SKILL.md" && ok "--force replaces the unmanaged file" || bad "force install" "$out"
+
+fresh_target
+out=$(INSTALL_FAIL_AFTER=30 run --pack ios --agent claude-code 2>&1); status=$?
+[ "$status" -eq 1 ] && echo "$out" | grep -q "rolled back" && tree_empty && ok "a failure mid-install rolls everything back" || bad "rollback" "$out"
+
+fresh_target
+run >/dev/null 2>&1
+out=$(INSTALL_FAIL_AFTER=3 run --pack ios 2>&1); status=$?
+[ "$status" -eq 1 ] && [ ! -d "$work/target/.agents/packs/ios" ] && ok "a failure when adding a pack restores the earlier install" || bad "rollback of a later install" "$out"
+check "earlier install still passes workflow-check" target_check
+
+fresh_src
+mkdir -p "$work/src/.agents/packs/demo/skills/demo-skill"
+printf "pack_skills='demo-skill'\nstack_words='demostack'\n" > "$work/src/.agents/packs/demo/pack.conf"
+printf '# Demo pack\n' > "$work/src/.agents/packs/demo/README.md"
+printf -- '---\nname: demo-skill\ndescription: A demo pack skill.\n---\n\n# Demo\n' > "$work/src/.agents/packs/demo/skills/demo-skill/SKILL.md"
+fresh_target
+run --pack ios --pack demo --agent claude-code >/dev/null 2>&1
+check "two packs: both installed and workflow-check passes" target_check
+check "two packs: second pack skill linked" test -f "$work/target/.claude/skills/demo-skill/SKILL.md"
+check "two packs: lock lists both" grep -q "^packs demo,ios" "$work/target/.agents/workflow.lock"
+
+echo
+echo "$passed passed, $failed failed"
+[ "$failed" -eq 0 ]

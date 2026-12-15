@@ -4,6 +4,16 @@ A spec-driven delivery workflow for coding agents: idea, spec, tickets, pull req
 
 Work in progress. The first import, installer and documentation land in follow-up pull requests.
 
+## Install
+
+```
+git clone https://github.com/Roma91ch/spec-to-ship.git
+cd your-repo && ../spec-to-ship/install.sh --pack ios --agent claude-code
+../spec-to-ship/install.sh --update
+```
+
+Omit `--pack` for the core only. `--agent` is `claude-code` or `codex`. The installer needs a git repository and the GitHub CLI, and writes `.agents/workflow.lock`. See [docs/design.md](docs/design.md) for what it will and will not overwrite.
+
 ## Layout
 
 | Path | Holds |

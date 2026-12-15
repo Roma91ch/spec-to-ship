@@ -1,6 +1,6 @@
 # iOS stack pack
 
-Stack knowledge for iOS apps built with SwiftUI. The core workflow ([../../workflow/README.md](../../workflow/README.md)) names no stack; this folder holds what it defers to. A new stack starts from [../_template/README.md](../_template/README.md).
+Stack knowledge for iOS apps built with SwiftUI. The core workflow ([../../workflow/README.md](../../workflow/README.md)) names no stack; this folder holds what it defers to. A new stack starts from `.agents/packs/_template` in the spec-to-ship repository.
 
 | File | Holds |
 | --- | --- |
