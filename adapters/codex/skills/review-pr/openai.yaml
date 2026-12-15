@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review Pull Request"
+  short_description: "Review a pull request and its issue outcome"
+  default_prompt: "Use $review-pr to review this pull request and linked issue."

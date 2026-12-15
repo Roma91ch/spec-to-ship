@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pick Next"
+  short_description: "Recommend the next actionable GitHub issue"
+  default_prompt: "Use $pick-next to recommend the next safe issue to work on."

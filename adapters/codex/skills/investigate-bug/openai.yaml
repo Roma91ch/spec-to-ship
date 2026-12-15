@@ -1,0 +1,4 @@
+interface:
+  display_name: "Investigate Bug"
+  short_description: "Reproduce and diagnose a reported bug"
+  default_prompt: "Use $investigate-bug to reproduce and diagnose this bug."
