@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
 # shellcheck disable=SC2154
-
+set -euo pipefail
 
 repo_root=${WORKFLOW_CHECK_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 cd "$repo_root"
