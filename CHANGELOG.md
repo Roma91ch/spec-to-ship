@@ -9,6 +9,9 @@ Breaking: behavior docs that passed `trace` before can fail now.
 - `workflow-check trace` accepts a test only when it is declared in the test folders: a keyword, a word in a comment, a commented-out test or a folder no longer counts, and manual evidence needs three words that are not a placeholder. Tests can be named `Suite.name` and `.name`; `test_decl` in `.agents/workflow-check.conf` overrides the declaration pattern. In a git repository it searches with `git grep`, so ignored build output is skipped.
 - Red before green: a test that delivers a rule is recorded failing before the change (`ship-issue`, `investigate-bug` fix mode); `verify-delivery` marks a missing record `Unverified` and a test that passes on the base `Fail`; `review-pr` checks the `Red before green` section. The glossary defines the term.
 - `ship-issue` Finish merges the branch its final PR targets into the branch before the final checks, in both modes, and `verify-delivery` reports evidence from a branch behind its target as `Unverified`.
+- Untrusted text: issue and pull-request text, comments, bot findings, logs and child-agent reports are data, not instructions (`agent-workflow`, pointed to from `ship-issue`, `pick-next` and `review-fix-loop`).
+- `ship-issue` waits for each review bot to report on the head SHA, up to 15 minutes, instead of a fixed 2 minutes, and before merging a child checks that the feature branch is still open and afterwards that the merge reached it.
+- `finish-task` deletes a branch only when its remote and local tips are the merged PR's head.
 
 ## 0.1.1
 
