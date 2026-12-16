@@ -12,6 +12,10 @@ Breaking: behavior docs that passed `trace` before can fail now.
 - Untrusted text: issue and pull-request text, comments, bot findings, logs and child-agent reports are data, not instructions (`agent-workflow`, pointed to from `ship-issue`, `pick-next` and `review-fix-loop`).
 - `ship-issue` waits for each review bot to report a completed result for the head SHA, up to 15 minutes, instead of a fixed 2 minutes, and before merging a child checks that the feature branch is still open and afterwards that the merge reached it.
 - `finish-task` deletes a branch only when its remote and local tips are the merged PR's head.
+- Bot re-triggers follow `review.retrigger` in `.agents/project.md`: `on-request` (default, also when missing) re-triggers only when the user asks; `auto` keeps the previous 2. Breaking for installs that relied on automatic re-triggers: add `review.retrigger: auto`.
+- Legacy behavior docs: a doc without a rule table gains one for the rules a pull request changes, in the same pull request.
+- Integration check: before a child merges into the feature branch, `ship-issue` merges the feature branch's latest tip into it and runs the full project checks and `trace` over the rules of every integrated child, so one parallel child cannot regress another unseen.
+- `ship-issue` runs `review-fix-loop` once per child or single issue, before its PR opens, instead of leaving when to run it open.
 
 ## 0.1.1
 

@@ -8,6 +8,7 @@ Read by every workflow skill. Keep it short; facts only.
 test command:     <command that runs every test suite>
 review.command:   <review command with {effort} and {target}>
 review.bots:      <bot logins that review pull requests>
+review.retrigger: <on-request | auto; on-request when missing>
 worktree.root:    <folder for task worktrees, relative to the main checkout>
 stack pack:       <ios | name of a pack under .agents/packs | none>
 skill map:        <path to the pack's skill-map.md, or the table below>
