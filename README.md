@@ -72,7 +72,7 @@ A small SwiftUI app with one real spec-to-ship run, issues and pull requests inc
 
 Each claim above has a check you can run or read:
 
-- `tests/run` runs the script tests, including the installer (`tests/install-test`) and `workflow-init` (`tests/workflow-init-test`).
+- `tests/run`, `tests/install-test` and `tests/workflow-init-test` are three separate suites: the checker fixtures, the installer and `workflow-init`. Run all three.
 - [CI](.github/workflows/ci.yml) runs `scripts/workflow-check`, the link check and an installer smoke test on Ubuntu and macOS.
 - `scripts/workflow-check privacy` fails when anything private is in the repository.
 - The demo's behavior doc maps every rule to a test, checked by `scripts/workflow-check trace`.
