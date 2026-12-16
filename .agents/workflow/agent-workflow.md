@@ -123,7 +123,7 @@ A clean check is reported as one line. Work proceeds on the cut the user approve
 
 Severity, mapped from each reviewer's own labels: **P0** data loss, crash or security; **P1** a wrong result on a main path; **P2** an edge case or a degraded secondary path.
 
-- A pull request gets its initial bot review plus at most 2 agent-initiated re-triggers; the user may ask for more.
+- A pull request gets its initial bot review. An agent re-triggers a bot only as `review.retrigger` in `.agents/project.md` allows: `on-request` (the default, also when the key is missing) only when the user's current message asks for another review; `auto` at most 2 times after the initial review. The user may always ask for more.
 - On an umbrella's final pull request, the agent's own review covers only the change since the children's last reviewed commits, and bot findings on code a child pull request already reviewed are treated as P2.
 - On a final pull request, P0 and P1 findings are fixed; a P2 finding is fixed when the fix is a few lines, and otherwise goes into one follow-up issue that the reply in the review thread links.
 
@@ -146,6 +146,8 @@ Severity, mapped from each reviewer's own labels: **P0** data loss, crash or sec
 ## Rule IDs and traceability
 
 A spec numbers its requirements `R1…`; an ID is never reused or renumbered. Each child's acceptance criteria cite the IDs they deliver, and the behavior doc's rule table (ID, Rule, Test; shaped like [behavior-doc-template.md](behavior-doc-template.md)) maps each rule to a test name or `manual: <evidence>`. Every pull request fills the Test cell of the rows it delivers. `workflow-check trace <doc> [rule IDs]` (all rules when none are given) fails each rule whose test is not a declaration in the configured test folders (a comment or a keyword does not count; `test_decl` in `.agents/workflow-check.conf` sets what a declaration looks like), whose path is a folder or lies outside them, and each rule whose manual evidence is empty, a placeholder or under three words; `verify-delivery` marks such a rule `Fail`. A test is named `name`, `Suite.name`, or `.name` after a `Suite.name` in the same cell.
+
+**Legacy behavior docs.** A behavior doc written before rule tables has none, and `trace` reports it as having no rule rows. It is converted on touch: a pull request that changes the behavior such a doc describes adds a rule table for the rules it changes, in the template's shape, and leaves the rest of the prose until a later change reaches it. A doc with several rule tables or extra columns is brought to one ID / Rule / Test table the same way.
 
 **Red before green.** A test that a pull request adds or changes to deliver a rule must go red without the change. The executor writes it before the code, runs it, and sees it fail for the expected reason: a failed assertion, or the symbol the change introduces is missing. The pull-request body records it under a `Red before green` heading, one line per rule: ID, test, the failure seen. A test that pins behavior the base already has (a refactor, a characterization test) is recorded as `existing: <reason>` instead. `verify-delivery` marks a delivered rule without a record `Unverified`; it may recover the record by running the test in a scratch worktree of the merge base with only the pull request's test-file changes applied, and a test that passes there without an `existing` reason is `Fail`.
 
