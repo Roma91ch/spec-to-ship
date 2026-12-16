@@ -71,6 +71,9 @@ check "ios + claude-code: workflow-check passes" target_check
 check "ios + claude-code: pack skill installed where agents find it" test -f "$work/target/.agents/skills/device-validation/SKILL.md"
 check "ios + claude-code: symlink resolves" test -f "$work/target/.claude/skills/device-validation/SKILL.md"
 check "ios + claude-code: pack docs installed" test -f "$work/target/.agents/packs/ios/tiers.md"
+check "ios + claude-code: image-upload recipe installed where the workflow points" test -f "$work/target/.agents/adapters/claude-code/image-upload.md"
+check "ios + claude-code: environment template installed where the workflow points" test -f "$work/target/.agents/environment.example.md"
+check "installed workflow docs name no path that is missing from the install" bash -c 'cd "$1" && for p in $(grep -ohE "\.agents/(adapters/[a-z-]+/[a-z-]+\.md|environment\.example\.md)" .agents/workflow/*.md | sort -u); do test -f "$p" || exit 1; done' _ "$work/target"
 check "ios + claude-code: installed config lists the pack skills" grep -q "device-validation" "$work/target/.agents/workflow-check.installed"
 
 fresh_target
@@ -78,6 +81,7 @@ run --agent codex >/dev/null 2>&1
 check "codex only: workflow-check passes" target_check
 check "codex only: adapter metadata overlaid" test -f "$work/target/.agents/skills/pick-next/agents/openai.yaml"
 check "codex only: no claude folder" test ! -e "$work/target/.claude"
+check "codex only: no Claude Code adapter files" test ! -e "$work/target/.agents/adapters"
 
 fresh_target
 run --pack ios --agent claude-code >/dev/null 2>&1

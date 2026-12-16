@@ -1,6 +1,6 @@
 # Orchestration
 
-How work runs: where the task worktree lives, how a worker is started, and how it reports. Agents and roles are in [agents.md](agents.md). Personal choices live in `.agents/environment.local.md` (gitignored; template `templates/environment.example.md`). Ignored files are not copied into worktrees, so read it from the main checkout, the first entry of `git worktree list`. A missing file or key means the default.
+How work runs: where the task worktree lives, how a worker is started, and how it reports. Agents and roles are in [agents.md](agents.md). Personal choices live in `.agents/environment.local.md` (gitignored; template `.agents/environment.example.md`). Ignored files are not copied into worktrees, so read it from the main checkout, the first entry of `git worktree list`. A missing file or key means the default.
 
 ## Method
 
@@ -49,5 +49,5 @@ GitHub is the only tracker: issues, `status:*` labels, Project status, pull requ
   - read: `gh api repos/{owner}/{repo}/issues/<parent>/sub_issues`, `gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by`;
   - add a sub-issue: `gh api -X POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child id>`;
   - add a blocker: `gh api -X POST repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by -F issue_id=<blocker id>`.
-- Images in issues: only result screenshots the user approved, never source or design assets; an upload to `user-attachments` cannot be deleted afterwards. `gh` and the REST API cannot upload attachments, so the agent needs a browser tool; the Claude Code recipe is `adapters/claude-code/image-upload.md`. Without a browser tool, leave the placeholder for the user.
+- Images in issues: only result screenshots the user approved, never source or design assets; an upload to `user-attachments` cannot be deleted afterwards. `gh` and the REST API cannot upload attachments, so the agent needs a browser tool; the Claude Code recipe is `.agents/adapters/claude-code/image-upload.md`. Without a browser tool, leave the placeholder for the user.
 - Review bots on pull requests, and any CI-hosted agent action that cannot resolve initiative branches: `.agents/project.md` (`review.bots`, Tracker notes).
