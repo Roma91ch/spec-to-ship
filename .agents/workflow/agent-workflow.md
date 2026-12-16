@@ -123,6 +123,7 @@ A clean check is reported as one line. Work proceeds on the cut the user approve
 
 Severity, mapped from each reviewer's own labels: **P0** data loss, crash or security; **P1** a wrong result on a main path; **P2** an edge case or a degraded secondary path.
 
+- A child or a single issue runs `review-fix-loop` once, after the project checks and before its pull request opens; an umbrella's final pull request reviews only the change since the children's last reviewed commits (below).
 - A pull request gets its initial bot review. An agent re-triggers a bot only as `review.retrigger` in `.agents/project.md` allows: `on-request` (the default, also when the key is missing) only when the user's current message asks for another review; `auto` at most 2 times after the initial review. The user may always ask for more.
 - On an umbrella's final pull request, the agent's own review covers only the change since the children's last reviewed commits, and bot findings on code a child pull request already reviewed are treated as P2.
 - On a final pull request, P0 and P1 findings are fixed; a P2 finding is fixed when the fix is a few lines, and otherwise goes into one follow-up issue that the reply in the review thread links.
@@ -175,7 +176,7 @@ A child issue blocked by an issue whose work targets the default branch starts o
 
 The tracker's CI action does not resolve initiative branches; see Tracker in [orchestration.md](orchestration.md). Run initiative child issues in a local session.
 
-GitHub closing keywords only take effect for pull requests targeting the default branch. Use a non-closing reference such as `Refs #<n>` for child pull requests into a feature branch. Set the child issue to `Integrated` after that merge; set it to `Done` and close it only when its outcome reaches the default branch, unless the issue explicitly defines a different completion boundary.
+GitHub closing keywords only take effect for pull requests targeting the default branch. Use a non-closing reference such as `Refs #<n>` for child pull requests into a feature branch. A child merges only after the integration check: its branch contains the feature branch's latest tip, and the full project checks and `trace` over the rules of every integrated child and this one pass on it, so a child that breaks an earlier child's rule never lands. Set the child issue to `Integrated` after that merge; set it to `Done` and close it only when its outcome reaches the default branch, unless the issue explicitly defines a different completion boundary.
 
 After pushing a fix for a pull-request review comment (human or bot), reply in that comment's thread with the commit, what changed, and the test or check that covers it; when declining a comment, reply with the reason. Use `gh api repos/<owner>/<repo>/pulls/<pr>/comments/<comment id>/replies -f body=...`; without the PR number the path returns 404. Leave resolving the thread to the user. Fixing a comment is the authorization to reply to it.
 

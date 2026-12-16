@@ -14,6 +14,8 @@ Breaking: behavior docs that passed `trace` before can fail now.
 - `finish-task` deletes a branch only when its remote and local tips are the merged PR's head.
 - Bot re-triggers follow `review.retrigger` in `.agents/project.md`: `on-request` (default, also when missing) re-triggers only when the user asks; `auto` keeps the previous 2. Breaking for installs that relied on automatic re-triggers: add `review.retrigger: auto`.
 - Legacy behavior docs: a doc without a rule table gains one for the rules a pull request changes, in the same pull request.
+- Integration check: before a child merges into the feature branch, `ship-issue` merges the feature branch's latest tip into it and runs the full project checks and `trace` over the rules of every integrated child, so one parallel child cannot regress another unseen.
+- `ship-issue` runs `review-fix-loop` once per child or single issue, before its PR opens, instead of leaving when to run it open.
 
 ## 0.1.1
 
