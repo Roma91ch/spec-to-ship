@@ -155,7 +155,10 @@ done
 skill_dirs=""
 for agent in $agents; do
   case "$agent" in
-    claude-code) skill_dirs=".claude/skills" ;;
+    claude-code)
+      skill_dirs=".claude/skills"
+      add_file "$src/adapters/claude-code/image-upload.md" .agents/adapters/claude-code/image-upload.md
+      ;;
     codex)
       for skill in $all_skills; do
         meta=$src/adapters/codex/skills/$skill/openai.yaml

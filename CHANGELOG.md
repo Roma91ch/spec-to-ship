@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Fix: the installer now ships the Claude Code image-upload recipe to `.agents/adapters/claude-code/` with `--agent claude-code`, and the workflow docs point to `.agents/environment.example.md`; both were dangling paths in installed repositories.
+
 ## 0.1.0
 
 First release.

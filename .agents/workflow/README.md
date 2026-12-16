@@ -10,7 +10,7 @@ Provider- and tool-agnostic process for agent work on a GitHub-tracked repositor
 | [behavior-doc-template.md](behavior-doc-template.md) | Behavior doc with the ID / Rule / Test table |
 | [GLOSSARY.md](GLOSSARY.md) | Workflow terms |
 | `../project.md` | This project's checks and skills (template: `templates/project.md` in the source repository) |
-| `../environment.local.md` | Local config, gitignored (template: `templates/environment.example.md`) |
+| `../environment.local.md` | Local config, gitignored (template: `.agents/environment.example.md`) |
 
 Only `agents.md`, `orchestration.md` and the environment files may name a provider; `scripts/workflow-check` enforces it for the files in this folder and the core skills; its word lists are in `.agents/workflow-check.conf`.
 
