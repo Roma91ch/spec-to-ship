@@ -68,6 +68,15 @@ A small SwiftUI app with one real spec-to-ship run, issues and pull requests inc
 - Install and `workflow-init`: [pull request 1](https://github.com/Roma91ch/spec-to-ship-demo/pull/1).
 - Child pull requests: [7](https://github.com/Roma91ch/spec-to-ship-demo/pull/7), [8](https://github.com/Roma91ch/spec-to-ship-demo/pull/8), [9](https://github.com/Roma91ch/spec-to-ship-demo/pull/9); final pull request with the evidence map: [10](https://github.com/Roma91ch/spec-to-ship-demo/pull/10).
 
+## Verification
+
+Each claim above has a check you can run or read:
+
+- `tests/run`, `tests/install-test` and `tests/workflow-init-test` are three separate suites: the checker fixtures, the installer and `workflow-init`. Run all three.
+- [CI](.github/workflows/ci.yml) runs `scripts/workflow-check`, the link check and an installer smoke test on Ubuntu and macOS.
+- `scripts/workflow-check privacy` fails when anything private is in the repository.
+- The demo's behavior doc maps every rule to a test, checked by `scripts/workflow-check trace`.
+
 ## Layout
 
 | Path | Holds |
