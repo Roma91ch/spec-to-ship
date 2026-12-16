@@ -54,13 +54,50 @@ in_test_paths() {
   return 1
 }
 
+default_test_decl='(^|[^A-Za-z0-9_])(func|fun|def|fn|function|sub|void|class|struct|enum|actor|extension|object)[[:space:]]+{name}([^A-Za-z0-9_]|$)|^[[:space:]]*{name}[[:space:]]*\([[:space:]]*\)[[:space:]]*(\{|$)|(^|[^A-Za-z0-9_])(it|test|describe|context)[[:space:]]*\([[:space:]]*["'"'"']{name}["'"'"']'
+manual_placeholders='pending|todo|tbd|tba|wip|n/?a|none|later|ok|done|yes|checked|verified|tested|works|passed|-+|\?+|\.+'
+
+regex_escape() {
+  printf '%s' "$1" | sed 's/[][\\.*+?^$(){}|]/\\&/g'
+}
+
+expand_name() {
+  local pattern=$1 name=$2 out=""
+  while case "$pattern" in *'{name}'*) true ;; *) false ;; esac; do
+    out=$out${pattern%%"{name}"*}$name
+    pattern=${pattern#*"{name}"}
+  done
+  printf '%s' "$out$pattern"
+}
+
+test_declared() {
+  local re lines
+  [ -n "$search_paths" ] || return 1
+  re=$(expand_name "${test_decl:-$default_test_decl}" "$(regex_escape "$1")")
+  # shellcheck disable=SC2086
+  if [ "$in_git" -eq 1 ]; then
+    lines=$(git grep -h -I --untracked -E -e "$re" -- $search_paths 2>/dev/null || true)
+  else
+    lines=$(grep -rhIE -e "$re" $search_paths 2>/dev/null || true)
+  fi
+  lines=$(grep -vE '^[[:space:]]*(//|#|\*|/\*|--|;|$)' <<< "$lines" || true)
+  [ -n "$lines" ]
+}
+
+manual_evidence_ok() {
+  local evidence=$1
+  grep -qiE "^(${manual_placeholders})[.!]*$" <<< "$evidence" && return 1
+  [ "$(printf '%s' "$evidence" | wc -w)" -ge 3 ]
+}
+
 trace_doc() {
-  local doc=$1 selected=${2:-} id cell rows=0 token search_paths path found want
+  local doc=$1 selected=${2:-} id cell rows=0 token path found want in_git=0 suite method
+  search_paths=""
   if [ ! -f "$doc" ]; then
     problem "trace: no such doc '$doc'"
     return
   fi
-  search_paths=""
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git=1
   for path in $test_paths; do
     [ -e "$path" ] && search_paths="$search_paths $path"
   done
@@ -77,31 +114,38 @@ trace_doc() {
       manual:*)
         evidence=${cell#manual:}
         evidence=$(printf '%s' "$evidence" | sed 's/^[[:space:]]*//')
-        if [ -z "$evidence" ] || [ "$(printf '%s' "$evidence" | tr '[:upper:]' '[:lower:]')" = pending ]; then
-          problem "trace: $doc: $id: manual evidence is empty or pending"
+        if ! manual_evidence_ok "$evidence"; then
+          problem "trace: $doc: $id: manual evidence is empty or pending (a placeholder or under three words)"
         fi
         continue
         ;;
     esac
     tokens=$(printf '%s' "$cell" | grep -oE '`[^`]+`' | tr -d '`' || true)
     if [ -z "$tokens" ]; then
-      if [ -e "$cell" ]; then
+      if [ -f "$cell" ]; then
         tokens=$cell
       else
         problem "trace: $doc: $id: no test and no manual evidence"
         continue
       fi
     fi
+    suite=""
     while IFS= read -r token; do
       token=${token%\(\)}
       found=0
-      if [ -e "$token" ]; then
+      if [ -d "$token" ]; then
+        problem "trace: $doc: $id: test '$token' not found: a folder is not a test"
+        continue
+      elif [ -f "$token" ]; then
         in_test_paths "$token" && found=1
-      elif [ -n "$search_paths" ]; then
-        # shellcheck disable=SC2086
-        grep -rqwF -- "$token" $search_paths 2>/dev/null && found=1
+      elif [[ $token =~ ^([A-Za-z_][A-Za-z0-9_]*)?\.([A-Za-z_][A-Za-z0-9_]*)$ ]]; then
+        [ -n "${BASH_REMATCH[1]}" ] && suite=${BASH_REMATCH[1]}
+        method=${BASH_REMATCH[2]}
+        [ -n "$suite" ] && test_declared "$suite" && test_declared "$method" && found=1
+      else
+        test_declared "$token" && found=1
       fi
-      [ "$found" -eq 1 ] || problem "trace: $doc: $id: test '$token' not found"
+      [ "$found" -eq 1 ] || problem "trace: $doc: $id: test '$token' not found as a test declaration"
     done <<< "$tokens"
   done < <(awk -F'|' '{ id=$2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", id); if (id ~ /^[A-Z]+[0-9]+$/) { cell=$(NF-1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", cell); print id "\t" cell } }' "$doc")
   for want in $selected; do

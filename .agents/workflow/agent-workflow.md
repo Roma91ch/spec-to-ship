@@ -143,7 +143,9 @@ Severity, mapped from each reviewer's own labels: **P0** data loss, crash or sec
 
 ## Rule IDs and traceability
 
-A spec numbers its requirements `R1…`; an ID is never reused or renumbered. Each child's acceptance criteria cite the IDs they deliver, and the behavior doc's rule table (ID, Rule, Test; shaped like [behavior-doc-template.md](behavior-doc-template.md)) maps each rule to a test name or `manual: <evidence>`. Every pull request fills the Test cell of the rows it delivers. `workflow-check trace <doc> [rule IDs]` (all rules when none are given) fails each rule whose test cannot be found by name or path in the configured test folders, and each rule whose manual evidence is empty or `pending`; `verify-delivery` marks such a rule `Fail`.
+A spec numbers its requirements `R1…`; an ID is never reused or renumbered. Each child's acceptance criteria cite the IDs they deliver, and the behavior doc's rule table (ID, Rule, Test; shaped like [behavior-doc-template.md](behavior-doc-template.md)) maps each rule to a test name or `manual: <evidence>`. Every pull request fills the Test cell of the rows it delivers. `workflow-check trace <doc> [rule IDs]` (all rules when none are given) fails each rule whose test is not a declaration in the configured test folders (a comment or a keyword does not count; `test_decl` in `.agents/workflow-check.conf` sets what a declaration looks like), whose path is a folder or lies outside them, and each rule whose manual evidence is empty, a placeholder or under three words; `verify-delivery` marks such a rule `Fail`. A test is named `name`, `Suite.name`, or `.name` after a `Suite.name` in the same cell.
+
+**Red before green.** A test that a pull request adds or changes to deliver a rule must go red without the change. The executor writes it before the code, runs it, and sees it fail for the expected reason: a failed assertion, or the symbol the change introduces is missing. The pull-request body records it under a `Red before green` heading, one line per rule: ID, test, the failure seen. A test that pins behavior the base already has (a refactor, a characterization test) is recorded as `existing: <reason>` instead. `verify-delivery` marks a delivered rule without a record `Unverified`; it may recover the record by running the test in a scratch worktree of the merge base with only the pull request's test-file changes applied, and a test that passes there without an `existing` reason is `Fail`.
 
 ## Plan persistence
 
@@ -181,7 +183,7 @@ Do not commit validation screenshots or recordings. Describe the result as text 
 
 Do not mark work complete from code presence alone. Require the acceptance criteria, relevant automated checks, and any required UI, accessibility, hardware, or manual evidence.
 
-An initiative finishes with `verify-delivery` against the integrated feature branch, the umbrella requirements, and every child acceptance criterion, each marked `Pass`, `Fail`, or `Unverified`. A required `Fail` is fixed before the pull request opens. The pull request opens ready for review, never as a draft, so the review bots run at once; every required `Unverified` is an unchecked box under a `Before merge` heading in its body, and it is not mergeable until each box is ticked.
+Before the final checks, the branch merges the latest tip of the branch its final pull request targets (merge, never rebase or force-push), so the evidence describes the code that will land. An initiative finishes with `verify-delivery` against the integrated feature branch, the umbrella requirements, and every child acceptance criterion, each marked `Pass`, `Fail`, or `Unverified`. A required `Fail` is fixed before the pull request opens. The pull request opens ready for review, never as a draft, so the review bots run at once; every required `Unverified` is an unchecked box under a `Before merge` heading in its body, and it is not mergeable until each box is ticked.
 
 ## Skills
 

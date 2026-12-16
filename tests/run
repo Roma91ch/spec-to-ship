@@ -166,8 +166,8 @@ expect_trace_pass "trace: tests, manual evidence, path and escaped pipe"
 fresh; write_doc '| R1 | Renders | `test_widget_missing` |'
 expect_trace_fail "trace: missing test" "R1: test 'test_widget_missing' not found"
 
-fresh; write_doc '| R1 | Renders | `.agents/skills/alpha` |'
-expect_trace_fail "trace: existing path outside the test folders" "R1: test '.agents/skills/alpha' not found"
+fresh; write_doc '| R1 | Renders | `.agents/skills/alpha/SKILL.md` |'
+expect_trace_fail "trace: existing path outside the test folders" "R1: test '.agents/skills/alpha/SKILL.md' not found"
 
 fresh; write_doc '| R1 | Renders | pending |'
 expect_trace_fail "trace: bare word without backticks" "R1: no test and no manual evidence"
@@ -180,6 +180,60 @@ expect_trace_fail "trace: pending manual evidence" "R1: manual evidence is empty
 
 fresh; write_doc '| R1 | Renders | manual: |'
 expect_trace_fail "trace: empty manual evidence" "R1: manual evidence is empty or pending"
+
+fresh; write_doc '| R1 | Renders | manual: TODO |'
+expect_trace_fail "trace: placeholder manual evidence" "R1: manual evidence is empty or pending"
+
+fresh; write_doc '| R1 | Renders | manual: checked |'
+expect_trace_fail "trace: one-word manual evidence" "R1: manual evidence is empty or pending"
+
+fresh; write_doc '| R1 | Renders | `tests` |'
+expect_trace_fail "trace: a test folder is not a test" "R1: test 'tests' not found: a folder is not a test"
+
+fresh; printf 'import widget\n# TODO later: encryption\n# test_old_widget() {\n' > "$t/tests/notes.sh"
+write_doc '| R1 | Keyword | `import` |
+| R2 | Comment word | `encryption` |
+| R3 | Commented-out test | `test_old_widget` |'
+expect_trace_fail "trace: a keyword is not a test" "R1: test 'import' not found"
+expect_trace_fail "trace: a word in a comment is not a test" "R2: test 'encryption' not found"
+expect_trace_fail "trace: a commented-out test is not a test" "R3: test 'test_old_widget' not found"
+
+fresh; printf 'final class LoginTests {\n  func testLogin() {}\n  @Test func rendersBadge() async {}\n}\nit("renders the badge", () => {})\ndef test_sync():\nfun loginWorks() {}\npublic void savesDraft() {}\n' > "$t/tests/mixed.txt"
+write_doc '| R1 | Function | `testLogin()` |
+| R2 | Attribute | `rendersBadge` |
+| R3 | Described | `renders the badge` |
+| R4 | Python | `test_sync` |
+| R5 | Suite | `LoginTests` |
+| R6 | Kotlin | `loginWorks` |
+| R7 | Java | `savesDraft` |'
+expect_trace_pass "trace: default declarations across languages"
+
+fresh; printf 'struct RouterTests {\n  @Test func opens() {}\n  @Test func closes() {}\n}\n' > "$t/tests/router.swift"
+write_doc '| R1 | Suite and test | `RouterTests.opens`, `.closes` |
+| R2 | Missing test in a real suite | `RouterTests.vanishes` |
+| R3 | Test under a missing suite | `GhostTests.opens` |
+| R4 | Continuation without a suite | `.opens` |'
+expect_trace_pass "trace: Suite.test and .test continuation" R1
+expect_trace_fail "trace: missing test in a suite" "R2: test 'RouterTests.vanishes' not found" R2
+expect_trace_fail "trace: test under a missing suite" "R3: test 'GhostTests.opens' not found" R3
+expect_trace_fail "trace: continuation without a suite" "R4: test '.opens' not found" R4
+
+fresh; printf 'spec "widget renders"\n' > "$t/tests/custom.txt"
+echo "test_decl='^spec \"{name}\"'" >> "$t/.agents/workflow-check.conf"
+write_doc '| R1 | Custom | `widget renders` |
+| R2 | Default no longer applies | `test_widget_renders` |'
+expect_trace_pass "trace: project test_decl" R1
+expect_trace_fail "trace: project test_decl replaces the default" "R2: test 'test_widget_renders' not found" R2
+
+fresh; mkdir -p "$t/tests/.build"; printf 'test_built() { :; }\n' > "$t/tests/.build/gen.sh"
+printf 'test_untracked() { :; }\n' > "$t/tests/new.sh"
+printf 'tests/.build/\ntests/new.sh.bak\n' > "$t/.gitignore"
+(cd "$t" && git init -q && git add .gitignore .agents tests/widget_test.sh && git -c user.name=t -c user.email=t@t commit -qm init)
+write_doc '| R1 | Tracked | `test_widget_renders` |
+| R2 | Untracked, not ignored | `test_untracked` |'
+expect_trace_pass "trace: git repo finds tracked and untracked tests"
+write_doc '| R1 | Ignored build output | `test_built` |'
+expect_trace_fail "trace: git repo skips ignored files" "R1: test 'test_built' not found"
 
 fresh; write_doc '| R1 | Ok | `test_widget_renders` |
 | R2 | Bad | `nothing_here` |

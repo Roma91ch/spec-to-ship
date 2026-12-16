@@ -56,7 +56,7 @@ Then ask your agent to run `workflow-init`. It interviews you for the project's 
 
 - **Gates.** The user approves the spec, the plan for anything not ready, and every merge to the default branch. An autonomy grant names exactly which of commit, push, pull request and child merge an agent may do.
 - **Roles.** The workflow speaks of a primary and a secondary executor and a reviewer; one file maps roles to the agents you use.
-- **Evidence.** A pull request maps each acceptance criterion to a test or an observation as Pass, Fail or Unverified. Each requirement has an ID (R1, R2, ...), and `workflow-check trace` fails a requirement that names no test.
+- **Evidence.** A pull request maps each acceptance criterion to a test or an observation as Pass, Fail or Unverified. Each requirement has an ID (R1, R2, ...); `workflow-check trace` fails a requirement whose test is not a real test declaration, and each new test is recorded failing before the change that makes it pass.
 - **Packs.** The core names no stack. Stack knowledge (validation tiers, reproduction steps, edge cases, a skill map) ships in a pack: `ios` today, `_template` for another stack.
 - **Drift is a decision.** A change to an approved spec is recorded as an amendment, never absorbed silently.
 

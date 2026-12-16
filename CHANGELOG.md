@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+Breaking: behavior docs that passed `trace` before can fail now.
+
+- `workflow-check trace` accepts a test only when it is declared in the test folders: a keyword, a word in a comment, a commented-out test or a folder no longer counts, and manual evidence needs three words that are not a placeholder. Tests can be named `Suite.name` and `.name`; `test_decl` in `.agents/workflow-check.conf` overrides the declaration pattern. In a git repository it searches with `git grep`, so ignored build output is skipped.
+- Red before green: a test that delivers a rule is recorded failing before the change (`ship-issue`, `investigate-bug` fix mode); `verify-delivery` marks a missing record `Unverified` and a test that passes on the base `Fail`.
+- `ship-issue` Finish merges the branch its final PR targets into the branch before the final checks, in both modes, and `verify-delivery` reports evidence from a branch behind its target as `Unverified`.
+
 ## 0.1.1
 
 - Fix: the installer now ships the Claude Code image-upload recipe to `.agents/adapters/claude-code/` with `--agent claude-code`, and the workflow docs point to `.agents/environment.example.md`; both were dangling paths in installed repositories.
