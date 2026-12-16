@@ -14,6 +14,7 @@ Run after the user says the pull request is merged. Read [the repository workflo
 2. **Verify before deleting.**
    - The PR state is `MERGED`. If it is not, stop and report; never delete unmerged work.
    - `git -C <worktree> status -s` is empty and no commits are unpushed. If there are changes, list them and ask.
+   - The branch holds nothing the merge left out. Read `headRefOid` (`gh pr view <n> --json headRefOid`) and compare it with the remote tip (`git ls-remote origin refs/heads/<branch>`) and the local tip. If either differs, stop and list `git log --oneline <headRefOid>..<tip>`. An empty `ls-remote` means GitHub already deleted the branch.
 3. **Remove the worktree and branches** from the root repo (never from inside the worktree):
    ```bash
    git worktree remove <worktree path>   # method-specific removal: orchestration.md, Worktree
