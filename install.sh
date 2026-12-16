@@ -131,6 +131,7 @@ done
 add_file "$src/scripts/workflow-check" scripts/workflow-check
 add_file "$src/templates/glossary.md" .agents/templates/glossary.md
 add_file "$src/templates/adr-template.md" .agents/templates/adr-template.md
+add_file "$src/templates/github/before-merge.yml" .agents/templates/before-merge.yml
 
 pack_skill_names=""
 pack_stack_words=""
@@ -158,6 +159,7 @@ for agent in $agents; do
     claude-code)
       skill_dirs=".claude/skills"
       add_file "$src/adapters/claude-code/image-upload.md" .agents/adapters/claude-code/image-upload.md
+      add_file "$src/adapters/claude-code/merge-guard.md" .agents/adapters/claude-code/merge-guard.md
       ;;
     codex)
       for skill in $all_skills; do

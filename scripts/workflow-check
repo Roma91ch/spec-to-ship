@@ -2,6 +2,141 @@
 # shellcheck disable=SC2154
 set -euo pipefail
 
+before_merge() {
+  local src=${1:--} line text in_section=0 fence=0 found=0 ticked=0 open=0
+  [ "$src" = - ] && src=/dev/stdin
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    if [[ $line =~ ^[[:space:]]{0,3}(\`\`\`|~~~) ]]; then
+      fence=$((1 - fence))
+      continue
+    fi
+    [ "$fence" -eq 1 ] && continue
+    if [[ $line =~ ^[[:space:]]{0,3}#{1,6}[[:space:]]+(.*)$ ]]; then
+      text=$(printf '%s' "${BASH_REMATCH[1]}" | sed -E 's/[[:space:]#]+$//' | tr '[:upper:]' '[:lower:]')
+      if [ "$text" = "before merge" ]; then in_section=1; found=1; else in_section=0; fi
+      continue
+    fi
+    [ "$in_section" -eq 1 ] || continue
+    if [[ $line =~ ^[[:space:]]*[-*+][[:space:]]+\[[[:space:]]\][[:space:]]*(.*)$ ]]; then
+      echo "workflow-check: before-merge: unticked: ${BASH_REMATCH[1]}"
+      open=$((open + 1))
+    elif [[ $line =~ ^[[:space:]]*[-*+][[:space:]]+\[[xX]\] ]]; then
+      ticked=$((ticked + 1))
+    fi
+  done < "$src"
+  if [ "$open" -ne 0 ]; then
+    echo "workflow-check: before-merge: $open unticked box(es); tick each one as its evidence is verified"
+    return 1
+  fi
+  if [ "$found" -eq 0 ]; then
+    echo "workflow-check: before-merge: no Before merge section"
+  else
+    echo "workflow-check: before-merge: $ticked box(es) ticked"
+  fi
+}
+
+guard_deny() {
+  set -- "${1//[\\\"]/}" "${2//[\\\"]/}"
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
+    "spec-to-ship merge guard: $1 targets the default branch '$2'. Agents never merge or push to it; the user does that themselves."
+  exit 0
+}
+
+guard_note() {
+  echo "workflow-check: guard-merge: $1; not checked" >&2
+  exit 0
+}
+
+guard_merge() {
+  local input cmd cwd seg toks i arg repo_flag base default branch dir rdir refspecs w
+  local gh=${WORKFLOW_CHECK_GH:-gh}
+  input=$(cat)
+  [[ $input =~ \"command\"[[:space:]]*:[[:space:]]*\"((\\.|[^\"\\])*)\" ]] || exit 0
+  cmd=${BASH_REMATCH[1]}
+  cmd=${cmd//\\n/$'\n'}
+  cmd=${cmd//\\\"/\"}
+  cmd=${cmd//\\\\/\\}
+  case "$cmd" in *"pr merge"* | *push*) ;; *) exit 0 ;; esac
+  cwd=.
+  if [[ $input =~ \"cwd\"[[:space:]]*:[[:space:]]*\"((\\.|[^\"\\])*)\" ]]; then
+    cwd=${BASH_REMATCH[1]}
+  fi
+  rdir=$cwd
+  cmd=$(printf '%s\n' "$cmd" | sed -E 's/(&&|\|\||[;|&])/\n/g')
+  while IFS= read -r seg; do
+    read -ra toks <<< "$seg"
+    if [ "${toks[0]:-}" = cd ]; then
+      w=${toks[1]:-$HOME}
+      w=${w//[\"\']/}
+      case "$w" in \~) w=$HOME ;; \~/*) w=$HOME/${w#\~/} ;; /*) ;; *) w=$rdir/$w ;; esac
+      rdir=$w
+      continue
+    fi
+    for ((i = 0; i < ${#toks[@]}; i++)); do
+      if [ "${toks[i]}" = gh ] && [ "${toks[i+1]:-}" = pr ] && [ "${toks[i+2]:-}" = merge ]; then
+        arg="" repo_flag=()
+        for w in "${toks[@]:i+3}"; do
+          case "$w" in
+            -R | --repo) repo_flag=(--repo) ;;
+            --repo=*) repo_flag=(--repo "${w#--repo=}") ;;
+            -*) ;;
+            *)
+              if [ "${#repo_flag[@]}" -eq 1 ]; then repo_flag+=("$w");
+              elif [ -z "$arg" ]; then arg=$w; fi
+              ;;
+          esac
+        done
+        arg=${arg//[\"\']/}
+        if [[ $arg =~ github\.com/([^/]+/[^/]+)/pull/ ]]; then repo_flag=(--repo "${BASH_REMATCH[1]}"); fi
+        command -v "$gh" >/dev/null 2>&1 || guard_note "gh not found"
+        cd "$rdir" 2>/dev/null || guard_note "cannot enter $rdir"
+        base=$("$gh" pr view ${arg:+"$arg"} ${repo_flag[@]+"${repo_flag[@]}"} --json baseRefName --jq .baseRefName 2>/dev/null) || guard_note "could not read the pull request's base"
+        default=$("$gh" repo view ${repo_flag[1]+"${repo_flag[1]}"} --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null) || guard_note "could not read the default branch"
+        [ -n "$base" ] && [ "$base" = "$default" ] && guard_deny "gh pr merge${arg:+ $arg}" "$default"
+      fi
+      if [ "${toks[i]}" = git ]; then
+        dir=$rdir; i=$((i + 1))
+        while [ "$i" -lt "${#toks[@]}" ] && [[ ${toks[i]} == -* ]]; do
+          case "${toks[i]}" in
+            -C) w=${toks[i+1]:-.}; case "$w" in /*) dir=$w ;; *) dir=$dir/$w ;; esac; i=$((i + 2)) ;;
+            -c) i=$((i + 2)) ;;
+            *) i=$((i + 1)) ;;
+          esac
+        done
+        [ "${toks[i]:-}" = push ] || continue
+        refspecs=()
+        for w in "${toks[@]:i+1}"; do
+          case "$w" in -*) ;; *) refspecs+=("${w//[\"\']/}") ;; esac
+        done
+        default=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null) && default=${default#origin/}
+        if [ -z "$default" ]; then
+          command -v "$gh" >/dev/null 2>&1 || guard_note "gh not found"
+          default=$(cd "$dir" && "$gh" repo view --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null) || guard_note "could not read the default branch"
+        fi
+        [ -n "$default" ] || continue
+        branch=$(git -C "$dir" branch --show-current 2>/dev/null || true)
+        if [ "${#refspecs[@]}" -le 1 ]; then
+          [ "$branch" = "$default" ] && guard_deny "git push from '$branch'" "$default"
+        else
+          for w in "${refspecs[@]:1}"; do
+            w=${w#+}; w=${w##*:}; w=${w#refs/heads/}
+            case "$w" in HEAD | @) w=$branch ;; esac
+            [ "$w" = "$default" ] && guard_deny "git push to '$w'" "$default"
+          done
+        fi
+        break
+      fi
+    done
+  done <<< "$cmd"
+  exit 0
+}
+
+case "${1:-}" in
+  before-merge) shift; before_merge "$@"; exit ;;
+  guard-merge) guard_merge ;;
+esac
+
 repo_root=${WORKFLOW_CHECK_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 cd "$repo_root"
 
