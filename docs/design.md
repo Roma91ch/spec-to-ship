@@ -7,7 +7,9 @@
 | The core is stack-agnostic; stack knowledge ships in packs | One workflow installs into any repository without rewriting | [ADR 0001](adr/0001-stack-packs.md) |
 | A copying installer with a lock file, not a submodule or plugin | Agents find skills by path and local edits stay visible | [ADR 0002](adr/0002-distribution-by-copying-installer.md) |
 | GitHub is the only tracker | Issues, sub-issues, dependencies and labels are the state agents read | `.agents/workflow/orchestration.md` |
-| Requirements carry IDs traced to tests | A requirement with no test fails the delivery check | `.agents/workflow/agent-workflow.md`, Rule IDs |
+| Requirements carry IDs traced to tests | A requirement whose Test cell names no real test declaration fails the delivery check | `.agents/workflow/agent-workflow.md`, Rule IDs |
+| A delivered test is seen red before the change | A test that passes without the change proves nothing | `.agents/workflow/agent-workflow.md`, Red before green |
+| Final checks run on the branch merged with its target's latest tip | A green result on a stale base can break once merged | `.agents/workflow/agent-workflow.md`, Completion |
 | Plans are persisted and drift is an amendment | A new session resumes from the issue, not from memory | `.agents/workflow/agent-workflow.md`, Plan persistence |
 | A privacy gate runs on every change | The repository must hold nothing from a private project | `scripts/workflow-check privacy` |
 

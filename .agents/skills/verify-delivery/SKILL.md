@@ -28,7 +28,7 @@ Use repository-provided commands and specialized skills instead of inventing alt
 
 ## Rules
 
-Run `workflow-check trace <behavior doc> <rule IDs the change delivers>`. A rule that names neither an existing test nor `manual: <evidence>` is `Fail`, whatever the code shows. A manual rule is `Pass` only when its evidence was observed; otherwise `Unverified`. Compare the diff with the doc: behavior-changing code whose rows did not change is `Fail` (drift), as is a PR body without a `Rules changed:` or `No behavior change` line. Apply Red before green (in the workflow) to every test the change delivers.
+Run `workflow-check trace <behavior doc> <rule IDs the change delivers>`. A rule whose Test cell names neither a test declaration `trace` finds nor `manual: <evidence>` is `Fail`, whatever the code shows. A manual rule is `Pass` only when its evidence was observed; otherwise `Unverified`. Compare the diff with the doc: behavior-changing code whose rows did not change is `Fail` (drift), as is a PR body without a `Rules changed:` or `No behavior change` line. Apply Red before green (in the workflow) to every test the change delivers.
 
 ## Verdict
 

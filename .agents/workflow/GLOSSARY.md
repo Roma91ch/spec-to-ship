@@ -16,6 +16,9 @@ The per-agent notes and overlays that map the core's roles and instructions onto
 **Rule ID**:
 A stable `R<n>` identifier on one row of a behavior doc's rule table; the Test column points each rule to a test or `manual: <evidence>`.
 
+**Red before green**:
+The record that a test a pull request delivers failed without the change, written before the change made it pass; `existing: <reason>` when it pins behavior the base already has.
+
 **Spec amendment**:
 A decision taken during implementation, recorded in the behavior doc, its decision log and the affected acceptance criteria. A scope change is not an amendment; it stops for the user.
 

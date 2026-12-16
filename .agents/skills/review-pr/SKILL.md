@@ -21,7 +21,7 @@ Prioritize defects that affect correctness, data integrity, crashes, concurrency
 
 For each finding provide severity, precise location, user or system impact, and a concrete correction. Do not claim a problem without evidence from the diff or reproducible behavior.
 
-Check the body's `Rules changed:` line against the diff. Flag code that changes behavior while the behavior doc's rows did not change, a `No behavior change` claim that the diff contradicts, and a decision taken during implementation that the doc and decision log do not record.
+Check the body's `Rules changed:` line against the diff. Flag code that changes behavior while the behavior doc's rows did not change, a `No behavior change` claim that the diff contradicts, and a decision taken during implementation that the doc and decision log do not record. Check the `Red before green` section: every test the diff adds or changes for a rule has a line with the failure seen, or `existing: <reason>`; flag a missing line and an `existing` reason the diff contradicts.
 
 If UI behavior changed, inspect visual and accessibility evidence. Treat screenshots as proof of end state, not haptics, responsiveness, or animation feel.
 

@@ -15,8 +15,8 @@ flowchart LR
   idea([Idea]) --> spec["spec<br/>grill, slice, approve"]
   spec --> issues[Umbrella and child issues]
   issues --> pick["pick-next<br/>claim and plan"]
-  pick --> ship["ship-issue<br/>implement, test, review rounds"]
-  ship --> verify["verify-delivery<br/>criterion to evidence"]
+  pick --> ship["ship-issue<br/>red-first tests, implement, review rounds"]
+  ship --> verify["verify-delivery<br/>fresh base, criterion to evidence"]
   verify --> pr[Pull request]
   pr --> human{{Human merges}}
   human --> finish["finish-task<br/>clean up, close"]
