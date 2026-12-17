@@ -218,6 +218,26 @@ expect_trace_fail "trace: missing test in a suite" "R2: test 'RouterTests.vanish
 expect_trace_fail "trace: test under a missing suite" "R3: test 'GhostTests.opens' not found" R3
 expect_trace_fail "trace: continuation without a suite" "R4: test '.opens' not found" R4
 
+fresh; printf 'struct ATests {\n  @Test func checksA() {}\n}\nstruct BTests {\n  struct Fixture {}\n  @Test func checksB() {}\n}\n' > "$t/tests/ab.swift"
+printf 'struct EmptyTests {}\nextension ATests {\n  @Test func reopens() {}\n}\n' > "$t/tests/more.swift"
+printf 'class TestSync:\n    def test_pull(self):\n        pass\n' > "$t/tests/sync.py"
+printf 'describe("Cart", () => {\n  it("adds", () => {})\n})\n' > "$t/tests/cart.js"
+write_doc '| R1 | Own suite | `BTests.checksB`, `ATests.checksA` |
+| R2 | Another suite in the same file | `ATests.checksB` |
+| R3 | A suite in another file | `EmptyTests.checksB` |
+| R4 | Continuation from another suite | `ATests.checksA`, `.checksB` |
+| R5 | Extension, Python class, describe | `ATests.reopens`, `TestSync.test_pull`, `Cart.adds` |'
+expect_trace_pass "trace: a qualified test sits in its own suite" R1
+expect_trace_fail "trace: a test from another suite in the same file" "R2: test 'ATests.checksB' not found" R2
+expect_trace_fail "trace: a test from a suite in another file" "R3: test 'EmptyTests.checksB' not found" R3
+expect_trace_fail "trace: a continuation from another suite" "R4: test '.checksB' not found" R4
+expect_trace_pass "trace: extension, Python class and describe suites" R5
+
+fresh; printf 'struct BTests {\n  @Test func checksB() {}\n  @Test func checksC() {}\n}\n' > "$t/tests/b.swift"
+echo "test_decl='@Test.*func[[:space:]]+{name}[[:space:]]*\\('" >> "$t/.agents/workflow-check.conf"
+write_doc '| R1 | Suite with a custom test_decl | `BTests.checksB`, `.checksC` |'
+expect_trace_pass "trace: a custom test_decl keeps suite lookups" R1
+
 fresh; printf 'spec "widget renders"\n' > "$t/tests/custom.txt"
 echo "test_decl='^spec \"{name}\"'" >> "$t/.agents/workflow-check.conf"
 write_doc '| R1 | Custom | `widget renders` |

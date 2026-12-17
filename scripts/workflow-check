@@ -262,6 +262,54 @@ test_declared() {
   [ -n "$lines" ]
 }
 
+default_suite_decl='(^|[^A-Za-z0-9_])(class|struct|enum|actor|extension|object|module|interface)[[:space:]]+{name}([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_])(describe|context|suite)[[:space:]]*\([[:space:]]*["'"'"']{name}["'"'"']'
+
+code_lines() {
+  grep -nE -e "$1" "$2" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*(//|#|\*|/\*|--|;|$)' || true
+}
+
+indent_of() {
+  local text=${1#*:} lead
+  lead=${text%%[![:space:]]*}
+  printf '%s' "${#lead}"
+}
+
+suite_has_method() {
+  local suite_re any_re method_re file files mline tline mnum mind tnum types
+  suite_re=$(expand_name "${suite_decl:-$default_suite_decl}" "$(regex_escape "$1")")
+  any_re=$(expand_name "${suite_decl:-$default_suite_decl}" '[A-Za-z_][A-Za-z0-9_]*')
+  method_re=$(expand_name "${test_decl:-$default_test_decl}" "$(regex_escape "$2")")
+  [ -n "$search_paths" ] || return 1
+  # shellcheck disable=SC2086
+  if [ "$in_git" -eq 1 ]; then
+    files=$(git grep -l -I --untracked -E -e "$suite_re" -- $search_paths 2>/dev/null || true)
+  else
+    files=$(grep -rlIE -e "$suite_re" $search_paths 2>/dev/null || true)
+  fi
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    types=$(code_lines "$any_re" "$file")
+    while IFS= read -r mline; do
+      [ -n "$mline" ] || continue
+      mnum=${mline%%:*}
+      mind=$(indent_of "$mline")
+      while IFS= read -r tline; do
+        [ -n "$tline" ] || continue
+        tnum=${tline%%:*}
+        [ "$tnum" -lt "$mnum" ] || continue
+        [ "$(indent_of "$tline")" -lt "$mind" ] || continue
+        grep -qE -e "$suite_re" <<< "${tline#*:}" && return 0
+        break
+      done < <(tac_lines "$types")
+    done < <(code_lines "$method_re" "$file")
+  done <<< "$files"
+  return 1
+}
+
+tac_lines() {
+  awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<< "$1"
+}
+
 manual_evidence_ok() {
   local evidence=$1
   grep -qiE "^(${manual_placeholders})[.!]*$" <<< "$evidence" && return 1
@@ -319,7 +367,7 @@ trace_doc() {
       elif [[ $token =~ ^([A-Za-z_][A-Za-z0-9_]*)?\.([A-Za-z_][A-Za-z0-9_]*)$ ]]; then
         [ -n "${BASH_REMATCH[1]}" ] && suite=${BASH_REMATCH[1]}
         method=${BASH_REMATCH[2]}
-        [ -n "$suite" ] && test_declared "$suite" && test_declared "$method" && found=1
+        [ -n "$suite" ] && suite_has_method "$suite" "$method" && found=1
       else
         test_declared "$token" && found=1
       fi
