@@ -166,8 +166,8 @@ expect_trace_pass "trace: tests, manual evidence, path and escaped pipe"
 fresh; write_doc '| R1 | Renders | `test_widget_missing` |'
 expect_trace_fail "trace: missing test" "R1: test 'test_widget_missing' not found"
 
-fresh; write_doc '| R1 | Renders | `.agents/skills/alpha` |'
-expect_trace_fail "trace: existing path outside the test folders" "R1: test '.agents/skills/alpha' not found"
+fresh; write_doc '| R1 | Renders | `.agents/skills/alpha/SKILL.md` |'
+expect_trace_fail "trace: existing path outside the test folders" "R1: test '.agents/skills/alpha/SKILL.md' not found"
 
 fresh; write_doc '| R1 | Renders | pending |'
 expect_trace_fail "trace: bare word without backticks" "R1: no test and no manual evidence"
@@ -180,6 +180,80 @@ expect_trace_fail "trace: pending manual evidence" "R1: manual evidence is empty
 
 fresh; write_doc '| R1 | Renders | manual: |'
 expect_trace_fail "trace: empty manual evidence" "R1: manual evidence is empty or pending"
+
+fresh; write_doc '| R1 | Renders | manual: TODO |'
+expect_trace_fail "trace: placeholder manual evidence" "R1: manual evidence is empty or pending"
+
+fresh; write_doc '| R1 | Renders | manual: checked |'
+expect_trace_fail "trace: one-word manual evidence" "R1: manual evidence is empty or pending"
+
+fresh; write_doc '| R1 | Renders | `tests` |'
+expect_trace_fail "trace: a test folder is not a test" "R1: test 'tests' not found: a folder is not a test"
+
+fresh; printf 'import widget\n# TODO later: encryption\n# test_old_widget() {\n' > "$t/tests/notes.sh"
+write_doc '| R1 | Keyword | `import` |
+| R2 | Comment word | `encryption` |
+| R3 | Commented-out test | `test_old_widget` |'
+expect_trace_fail "trace: a keyword is not a test" "R1: test 'import' not found"
+expect_trace_fail "trace: a word in a comment is not a test" "R2: test 'encryption' not found"
+expect_trace_fail "trace: a commented-out test is not a test" "R3: test 'test_old_widget' not found"
+
+fresh; printf 'final class LoginTests {\n  func testLogin() {}\n  @Test func rendersBadge() async {}\n}\nit("renders the badge", () => {})\ndef test_sync():\nfun loginWorks() {}\npublic void savesDraft() {}\n' > "$t/tests/mixed.txt"
+write_doc '| R1 | Function | `testLogin()` |
+| R2 | Attribute | `rendersBadge` |
+| R3 | Described | `renders the badge` |
+| R4 | Python | `test_sync` |
+| R5 | Suite | `LoginTests` |
+| R6 | Kotlin | `loginWorks` |
+| R7 | Java | `savesDraft` |'
+expect_trace_pass "trace: default declarations across languages"
+
+fresh; printf 'struct RouterTests {\n  @Test func opens() {}\n  @Test func closes() {}\n}\n' > "$t/tests/router.swift"
+write_doc '| R1 | Suite and test | `RouterTests.opens`, `.closes` |
+| R2 | Missing test in a real suite | `RouterTests.vanishes` |
+| R3 | Test under a missing suite | `GhostTests.opens` |
+| R4 | Continuation without a suite | `.opens` |'
+expect_trace_pass "trace: Suite.test and .test continuation" R1
+expect_trace_fail "trace: missing test in a suite" "R2: test 'RouterTests.vanishes' not found" R2
+expect_trace_fail "trace: test under a missing suite" "R3: test 'GhostTests.opens' not found" R3
+expect_trace_fail "trace: continuation without a suite" "R4: test '.opens' not found" R4
+
+fresh; printf 'struct ATests {\n  @Test func checksA() {}\n}\nstruct BTests {\n  struct Fixture {}\n  @Test func checksB() {}\n}\n' > "$t/tests/ab.swift"
+printf 'struct EmptyTests {}\nextension ATests {\n  @Test func reopens() {}\n}\n' > "$t/tests/more.swift"
+printf 'class TestSync:\n    def test_pull(self):\n        pass\n' > "$t/tests/sync.py"
+printf 'describe("Cart", () => {\n  it("adds", () => {})\n})\n' > "$t/tests/cart.js"
+write_doc '| R1 | Own suite | `BTests.checksB`, `ATests.checksA` |
+| R2 | Another suite in the same file | `ATests.checksB` |
+| R3 | A suite in another file | `EmptyTests.checksB` |
+| R4 | Continuation from another suite | `ATests.checksA`, `.checksB` |
+| R5 | Extension, Python class, describe | `ATests.reopens`, `TestSync.test_pull`, `Cart.adds` |'
+expect_trace_pass "trace: a qualified test sits in its own suite" R1
+expect_trace_fail "trace: a test from another suite in the same file" "R2: test 'ATests.checksB' not found" R2
+expect_trace_fail "trace: a test from a suite in another file" "R3: test 'EmptyTests.checksB' not found" R3
+expect_trace_fail "trace: a continuation from another suite" "R4: test '.checksB' not found" R4
+expect_trace_pass "trace: extension, Python class and describe suites" R5
+
+fresh; printf 'struct BTests {\n  @Test func checksB() {}\n  @Test func checksC() {}\n}\n' > "$t/tests/b.swift"
+echo "test_decl='@Test.*func[[:space:]]+{name}[[:space:]]*\\('" >> "$t/.agents/workflow-check.conf"
+write_doc '| R1 | Suite with a custom test_decl | `BTests.checksB`, `.checksC` |'
+expect_trace_pass "trace: a custom test_decl keeps suite lookups" R1
+
+fresh; printf 'spec "widget renders"\n' > "$t/tests/custom.txt"
+echo "test_decl='^spec \"{name}\"'" >> "$t/.agents/workflow-check.conf"
+write_doc '| R1 | Custom | `widget renders` |
+| R2 | Default no longer applies | `test_widget_renders` |'
+expect_trace_pass "trace: project test_decl" R1
+expect_trace_fail "trace: project test_decl replaces the default" "R2: test 'test_widget_renders' not found" R2
+
+fresh; mkdir -p "$t/tests/.build"; printf 'test_built() { :; }\n' > "$t/tests/.build/gen.sh"
+printf 'test_untracked() { :; }\n' > "$t/tests/new.sh"
+printf 'tests/.build/\ntests/new.sh.bak\n' > "$t/.gitignore"
+(cd "$t" && git init -q && git add .gitignore .agents tests/widget_test.sh && git -c user.name=t -c user.email=t@t commit -qm init)
+write_doc '| R1 | Tracked | `test_widget_renders` |
+| R2 | Untracked, not ignored | `test_untracked` |'
+expect_trace_pass "trace: git repo finds tracked and untracked tests"
+write_doc '| R1 | Ignored build output | `test_built` |'
+expect_trace_fail "trace: git repo skips ignored files" "R1: test 'test_built' not found"
 
 fresh; write_doc '| R1 | Ok | `test_widget_renders` |
 | R2 | Bad | `nothing_here` |
@@ -215,6 +289,106 @@ expect_privacy "privacy: public repository URL is allowed" pass
 
 fresh; echo "see /Users/someone/work" > "$t/skipped.txt"
 expect_privacy "privacy: skipped file" pass
+
+expect_gate() {
+  local name=$1 want=$2 pattern=$3 out status
+  out=$("${@:4}" 2>&1); status=$?
+  if [ "$want" = pass ] && [ "$status" -ne 0 ]; then
+    failed=$((failed + 1)); echo "FAIL $name: expected pass, got:"; echo "$out"; return
+  fi
+  if [ "$want" = fail ] && [ "$status" -eq 0 ]; then
+    failed=$((failed + 1)); echo "FAIL $name: expected failure, got:"; echo "$out"; return
+  fi
+  if [ -n "$pattern" ] && ! grep -qE -- "$pattern" <<< "$out"; then
+    failed=$((failed + 1)); echo "FAIL $name: no line matching '$pattern' in:"; echo "$out"; return
+  fi
+  passed=$((passed + 1)); echo "ok   $name"
+}
+
+body() { printf -- "$1" > "$work/body.md"; }
+bm() { "$check" before-merge "$work/body.md"; }
+
+body '## Summary\nNo gates here.\n'
+expect_gate "before-merge: no section passes" pass "no Before merge section" bm
+body '## Before merge\n- [x] device check\n- [X] screenshot attached\n'
+expect_gate "before-merge: all ticked passes" pass "2 box\\(es\\) ticked" bm
+body '## Before merge\n- [x] device check\n- [ ] iOS 26 run\n'
+expect_gate "before-merge: an unticked box fails" fail "unticked: iOS 26 run" bm
+body '## Before merge\n- [x] device check\n## Follow-ups\n- [ ] later idea\n'
+expect_gate "before-merge: the section ends at the next heading" pass "1 box\\(es\\) ticked" bm
+body '- [ ] outside any section\n### Before merge ###\n* [ ] starred box\n'
+expect_gate "before-merge: closed heading and star bullets" fail "unticked: starred box" bm
+body '## Before merge\r\n- [ ] windows line ending\r\n'
+expect_gate "before-merge: CRLF body" fail "unticked: windows line ending$" bm
+body '## Before merge\n```\n- [ ] inside a code fence\n```\n- [x] real box\n'
+expect_gate "before-merge: boxes in a code fence are ignored" pass "1 box\\(es\\) ticked" bm
+expect_gate "before-merge: reads stdin" fail "unticked: piped" \
+  bash -c "printf '## Before merge\n- [ ] piped\n' | '$check' before-merge"
+
+fakegh=$work/fakegh
+cat > "$fakegh" <<'GH'
+#!/usr/bin/env bash
+echo "$*" >> "${FAKE_GH_LOG:-/dev/null}"
+case "$1 $2" in
+  "pr view") [[ ${3:-} =~ ^[0-9a-f]{7,40}$ ]] && exit 1; if [ -f .fake-base ]; then cat .fake-base; else echo "${FAKE_BASE:-main}"; fi ;;
+  "repo view") echo "${FAKE_DEFAULT:-main}" ;;
+  *) exit 1 ;;
+esac
+GH
+chmod +x "$fakegh"
+guardrepo=$work/guardrepo
+rm -rf "$guardrepo"; mkdir -p "$guardrepo"
+git -C "$guardrepo" init -q -b main
+git -C "$guardrepo" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+mkdir -p "$guardrepo/sub"
+
+hook() {
+  local cmd=$1
+  cmd=${cmd//\\/\\\\}; cmd=${cmd//\"/\\\"}
+  printf '{"session_id":"s","tool_name":"Bash","tool_input":{"command":"%s"},"cwd":"%s"}' "$cmd" "${HOOK_CWD:-$guardrepo}" |
+    WORKFLOW_CHECK_GH=${GUARD_GH:-$fakegh} "$check" guard-merge
+}
+denied() { local out; out=$(hook "$1"); grep -q '"permissionDecision":"deny"' <<< "$out"; }
+allowed() { local out; out=$(hook "$1") && [ -z "$out" ]; }
+
+expect_gate "guard-merge: an unrelated command passes" pass "" allowed "ls -la"
+expect_gate "guard-merge: a merge into the default branch is denied" pass "" denied "gh pr merge 5 --squash"
+export FAKE_BASE=feature/x
+expect_gate "guard-merge: a merge into a feature branch passes" pass "" allowed "gh pr merge 6 --merge"
+unset FAKE_BASE
+expect_gate "guard-merge: a PR URL is checked" pass "" denied "gh pr merge https://github.com/o/r/pull/7"
+expect_gate "guard-merge: a compound command is checked" pass "" denied "cd sub && gh pr merge 8 --body \"ship it\""
+expect_gate "guard-merge: git push to the default branch is denied" pass "" denied "git push origin main"
+expect_gate "guard-merge: git push HEAD:main is denied" pass "" denied "git push -u origin HEAD:refs/heads/main"
+expect_gate "guard-merge: plain git push on the default branch is denied" pass "" denied "git push"
+expect_gate "guard-merge: git push origin HEAD on the default branch is denied" pass "" denied "git push origin HEAD"
+topicrepo=$work/topicrepo
+rm -rf "$topicrepo"; git clone -q "$guardrepo" "$topicrepo" 2>/dev/null
+git -C "$topicrepo" switch -q -c feature/y
+echo feature/y > "$topicrepo/.fake-base"
+expect_gate "guard-merge: cd into a repo on a topic branch, then push, passes" pass "" allowed "cd $topicrepo && git push"
+expect_gate "guard-merge: cd into a repo, then merge, asks gh there" pass "" allowed "cd $topicrepo && gh pr merge 5"
+HOOK_CWD=$topicrepo
+expect_gate "guard-merge: cd back to a repo on the default branch, then push, is denied" pass "" denied "cd ../guardrepo && git push"
+expect_gate "guard-merge: git -C a repo on the default branch is denied" pass "" denied "git -C ../guardrepo push origin HEAD"
+unset HOOK_CWD
+expect_gate "guard-merge: disabling auto-merge passes" pass "" allowed "gh pr merge 5 --disable-auto"
+expect_gate "guard-merge: a --match-head-commit value is not the PR argument" pass "" denied "gh pr merge --squash --match-head-commit 0123abcd4567"
+spacerepo="$work/space repo"
+rm -rf "$spacerepo"; git clone -q "$guardrepo" "$spacerepo" 2>/dev/null
+HOOK_CWD=$topicrepo
+expect_gate "guard-merge: a quoted git -C path is resolved" pass "" denied "git -C \"$guardrepo\" push origin HEAD:main"
+expect_gate "guard-merge: a quoted path with a space is resolved" pass "" denied "git -C '$spacerepo' push origin HEAD:main"
+expect_gate "guard-merge: a quoted cd is followed" pass "" denied "cd \"$spacerepo\" && git push"
+expect_gate "guard-merge: a separator inside quotes does not split" pass "" allowed "git commit -m \"wip; git push origin main\""
+unset HOOK_CWD
+expect_gate "guard-merge: the deny reason stays valid JSON" pass "" bash -c "out=\$(printf '%s' '{\"tool_input\":{\"command\":\"gh pr merge 5\\\\x \\\"y\\\"\"},\"cwd\":\"$guardrepo\"}' | WORKFLOW_CHECK_GH='$fakegh' '$check' guard-merge); python3 -c 'import json,sys; json.loads(sys.argv[1])' \"\$out\""
+git -C "$guardrepo" switch -q -c topic
+expect_gate "guard-merge: plain git push on a topic branch passes" pass "" allowed "git push -u origin topic"
+expect_gate "guard-merge: deleting a remote topic branch passes" pass "" allowed "git push origin --delete topic"
+GUARD_GH=/nonexistent
+expect_gate "guard-merge: a missing gh fails open with a note" pass "gh not found" hook "gh pr merge 9"
+unset GUARD_GH
 
 echo
 echo "$passed passed, $failed failed"

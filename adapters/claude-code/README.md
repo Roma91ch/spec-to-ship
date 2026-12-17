@@ -13,3 +13,4 @@ Project instructions: add a line to `CLAUDE.md` pointing at `.agents/workflow/ag
 | File | Holds |
 | --- | --- |
 | [image-upload.md](image-upload.md) | Attach a screenshot to an issue with Claude in Chrome |
+| [merge-guard.md](merge-guard.md) | Optional hook that stops merges and pushes to the default branch |

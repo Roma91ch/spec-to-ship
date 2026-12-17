@@ -11,7 +11,7 @@ Source of truth for <umbrella or issue>. Each rule has a stable ID; the Test col
 
 | ID | Rule | Test |
 | --- | --- | --- |
-| R1 | <One observable behavior, in the glossary's terms.> | `<test name or file path>` |
+| R1 | <One observable behavior, in the glossary's terms.> | `<test name, Suite.name or test file path>` |
 | R2 | <A rule that only a person can check.> | manual: <what was observed, and where> |
 
 ## Edge cases

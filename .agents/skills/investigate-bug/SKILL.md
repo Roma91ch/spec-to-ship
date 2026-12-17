@@ -36,7 +36,7 @@ If the report is not reproducible, say so and list the exact missing evidence or
 
 ## Fix mode
 
-Before editing, ensure the issue is explicitly claimed and `In progress`. Load required domain skills. Implement the smallest root-cause correction, preserve unrelated behavior, run the regression test plus proportionate verification, and prepare review evidence.
+Before editing, ensure the issue is explicitly claimed and `In progress`. Load required domain skills. Write the regression test first and record it red (Red before green in the workflow). Implement the smallest root-cause correction, preserve unrelated behavior, run the regression test green plus proportionate verification, and prepare review evidence.
 
 Do not silently expand scope to adjacent defects. Create or recommend a separate issue when the adjacent work is independently valuable.
 

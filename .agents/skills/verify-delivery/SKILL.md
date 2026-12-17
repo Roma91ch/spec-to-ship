@@ -11,7 +11,7 @@ Read [the repository workflow](../../../.agents/workflow/agent-workflow.md) befo
 
 ## Resolve the contract
 
-Identify the exact issue, implementation branch or pull request, base branch, and acceptance criteria. Read the parent initiative when it changes the delivery target. Load every required skill named by the issue that is available in the current environment; report any missing required skill.
+Identify the exact issue, implementation branch or pull request, base branch, and acceptance criteria. Fetch and confirm the branch contains its target's tip (`git merge-base --is-ancestor origin/<target> HEAD`); evidence from a branch behind its target is `Unverified` until the target is merged in. Read the parent initiative when it changes the delivery target. Load every required skill named by the issue that is available in the current environment; report any missing required skill.
 
 ## Verify proportionally
 
@@ -28,7 +28,7 @@ Use repository-provided commands and specialized skills instead of inventing alt
 
 ## Rules
 
-Run `workflow-check trace <behavior doc> <rule IDs the change delivers>`. A rule that names neither an existing test nor `manual: <evidence>` is `Fail`, whatever the code shows. A manual rule is `Pass` only when its evidence was observed; otherwise `Unverified`. Compare the diff with the doc: behavior-changing code whose rows did not change is `Fail` (drift), as is a PR body without a `Rules changed:` or `No behavior change` line.
+Run `workflow-check trace <behavior doc> <rule IDs the change delivers>`. A rule whose Test cell names neither a test declaration `trace` finds nor `manual: <evidence>` is `Fail`, whatever the code shows. A manual rule is `Pass` only when its evidence was observed; otherwise `Unverified`. Compare the diff with the doc: behavior-changing code whose rows did not change is `Fail` (drift), as is a PR body without a `Rules changed:` or `No behavior change` line. Apply Red before green (in the workflow) to every test the change delivers.
 
 ## Verdict
 

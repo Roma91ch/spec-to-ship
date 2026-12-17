@@ -2,6 +2,185 @@
 # shellcheck disable=SC2154
 set -euo pipefail
 
+before_merge() {
+  local src=${1:--} line text in_section=0 fence=0 found=0 ticked=0 open=0
+  [ "$src" = - ] && src=/dev/stdin
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    if [[ $line =~ ^[[:space:]]{0,3}(\`\`\`|~~~) ]]; then
+      fence=$((1 - fence))
+      continue
+    fi
+    [ "$fence" -eq 1 ] && continue
+    if [[ $line =~ ^[[:space:]]{0,3}#{1,6}[[:space:]]+(.*)$ ]]; then
+      text=$(printf '%s' "${BASH_REMATCH[1]}" | sed -E 's/[[:space:]#]+$//' | tr '[:upper:]' '[:lower:]')
+      if [ "$text" = "before merge" ]; then in_section=1; found=1; else in_section=0; fi
+      continue
+    fi
+    [ "$in_section" -eq 1 ] || continue
+    if [[ $line =~ ^[[:space:]]*[-*+][[:space:]]+\[[[:space:]]\][[:space:]]*(.*)$ ]]; then
+      echo "workflow-check: before-merge: unticked: ${BASH_REMATCH[1]}"
+      open=$((open + 1))
+    elif [[ $line =~ ^[[:space:]]*[-*+][[:space:]]+\[[xX]\] ]]; then
+      ticked=$((ticked + 1))
+    fi
+  done < "$src"
+  if [ "$open" -ne 0 ]; then
+    echo "workflow-check: before-merge: $open unticked box(es); tick each one as its evidence is verified"
+    return 1
+  fi
+  if [ "$found" -eq 0 ]; then
+    echo "workflow-check: before-merge: no Before merge section"
+  else
+    echo "workflow-check: before-merge: $ticked box(es) ticked"
+  fi
+}
+
+guard_deny() {
+  set -- "${1//[\\\"]/}" "${2//[\\\"]/}"
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
+    "spec-to-ship merge guard: $1 targets the default branch '$2'. Agents never merge or push to it; the user does that themselves."
+  exit 0
+}
+
+guard_note() {
+  echo "workflow-check: guard-merge: $1; not checked" >&2
+  exit 0
+}
+
+guard_sep=$'\x1f'
+
+shell_words() {
+  local s=$1 i c q="" tok="" have=0
+  guard_words=()
+  for ((i = 0; i < ${#s}; i++)); do
+    c=${s:i:1}
+    if [ -n "$q" ]; then
+      if [ "$c" = "$q" ]; then
+        q=""
+      elif [ "$q" = '"' ] && [ "$c" = '\' ]; then
+        i=$((i + 1)); tok+=${s:i:1}
+      else
+        tok+=$c
+      fi
+      continue
+    fi
+    case "$c" in
+      "'" | '"') q=$c; have=1 ;;
+      '\') i=$((i + 1)); tok+=${s:i:1}; have=1 ;;
+      ' ' | $'\t')
+        [ "$have" -eq 1 ] && guard_words+=("$tok"); tok=""; have=0 ;;
+      $'\n' | ';' | '&' | '|' | '(' | ')')
+        [ "$have" -eq 1 ] && guard_words+=("$tok"); tok=""; have=0
+        guard_words+=("$guard_sep") ;;
+      *) tok+=$c; have=1 ;;
+    esac
+  done
+  [ "$have" -eq 1 ] && guard_words+=("$tok")
+  guard_words+=("$guard_sep")
+}
+
+guard_abs() {
+  case "$2" in
+    /*) printf '%s' "$2" ;;
+    \~) printf '%s' "$HOME" ;;
+    \~/*) printf '%s/%s' "$HOME" "${2#\~/}" ;;
+    *) printf '%s/%s' "$1" "$2" ;;
+  esac
+}
+
+guard_pr_merge() {
+  local rdir=$1 gh=$2 arg="" w repo="" base default
+  shift 2
+  while [ "$#" -gt 0 ]; do
+    w=$1; shift
+    case "$w" in
+      -R | --repo) repo=${1:-}; shift || : ;;
+      --repo=*) repo=${w#--repo=} ;;
+      --disable-auto) return 0 ;;
+      -b | --body | -F | --body-file | -t | --subject | -A | --author-email | --match-head-commit) shift || : ;;
+      -*) ;;
+      *) [ -z "$arg" ] && arg=$w ;;
+    esac
+  done
+  if [[ $arg =~ github\.com/([^/]+/[^/]+)/pull/ ]]; then repo=${BASH_REMATCH[1]}; fi
+  command -v "$gh" >/dev/null 2>&1 || guard_note "gh not found"
+  cd "$rdir" 2>/dev/null || guard_note "cannot enter $rdir"
+  base=$("$gh" pr view ${arg:+"$arg"} ${repo:+--repo "$repo"} --json baseRefName --jq .baseRefName 2>/dev/null) || guard_note "could not read the pull request's base"
+  default=$("$gh" repo view ${repo:+"$repo"} --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null) || guard_note "could not read the default branch"
+  if [ -n "$base" ] && [ "$base" = "$default" ]; then guard_deny "gh pr merge${arg:+ $arg}" "$default"; fi
+}
+
+guard_push() {
+  local dir=$1 gh=$2 w default branch refspecs=()
+  shift 2
+  while [ "$#" -gt 0 ] && [[ $1 == -* ]]; do
+    case "$1" in
+      -C) dir=$(guard_abs "$dir" "${2:-.}"); shift; shift || : ;;
+      -c) shift; shift || : ;;
+      *) shift ;;
+    esac
+  done
+  [ "${1:-}" = push ] || return 0
+  shift
+  for w in "$@"; do
+    case "$w" in -*) ;; *) refspecs+=("$w") ;; esac
+  done
+  default=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null) && default=${default#origin/}
+  if [ -z "$default" ]; then
+    command -v "$gh" >/dev/null 2>&1 || guard_note "gh not found"
+    default=$(cd "$dir" && "$gh" repo view --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null) || guard_note "could not read the default branch"
+  fi
+  [ -n "$default" ] || return 0
+  branch=$(git -C "$dir" branch --show-current 2>/dev/null || true)
+  if [ "${#refspecs[@]}" -le 1 ]; then
+    if [ "$branch" = "$default" ]; then guard_deny "git push from '$branch'" "$default"; fi
+    return 0
+  fi
+  for w in "${refspecs[@]:1}"; do
+    w=${w#+}; w=${w##*:}; w=${w#refs/heads/}
+    case "$w" in HEAD | @) w=$branch ;; esac
+    if [ "$w" = "$default" ]; then guard_deny "git push to '$w'" "$default"; fi
+  done
+}
+
+guard_merge() {
+  local input cmd rdir w out="" seg=()
+  local gh=${WORKFLOW_CHECK_GH:-gh}
+  input=$(cat)
+  [[ $input =~ \"command\"[[:space:]]*:[[:space:]]*\"((\\.|[^\"\\])*)\" ]] || exit 0
+  cmd=${BASH_REMATCH[1]}
+  case "$cmd" in *"pr merge"* | *git*push*) ;; *) exit 0 ;; esac
+  cmd=${cmd//\\n/$'\n'}
+  cmd=${cmd//\\t/$'\t'}
+  cmd=${cmd//\\\"/\"}
+  cmd=${cmd//\\\\/\\}
+  rdir=.
+  if [[ $input =~ \"cwd\"[[:space:]]*:[[:space:]]*\"((\\.|[^\"\\])*)\" ]]; then
+    rdir=${BASH_REMATCH[1]}
+  fi
+  shell_words "$cmd"
+  for w in "${guard_words[@]}"; do
+    if [ "$w" != "$guard_sep" ]; then seg+=("$w"); continue; fi
+    [ "${#seg[@]}" -eq 0 ] && continue
+    while [ "${#seg[@]}" -gt 0 ] && [[ ${seg[0]} == *=* ]] && [[ ${seg[0]} != -* ]]; do seg=("${seg[@]:1}"); done
+    case "${seg[0]:-} ${seg[1]:-} ${seg[2]:-}" in
+      "cd "*) rdir=$(guard_abs "$rdir" "${seg[1]:-$HOME}") ;;
+      "gh pr merge") out=$(guard_pr_merge "$rdir" "$gh" "${seg[@]:3}") ;;
+      "git "*) out=$(guard_push "$rdir" "$gh" "${seg[@]:1}") ;;
+      *) out="" ;;
+    esac
+    if [ -n "$out" ]; then printf '%s\n' "$out"; exit 0; fi
+    seg=()
+  done
+  exit 0
+}
+
+case "${1:-}" in
+  before-merge) shift; before_merge "$@"; exit ;;
+  guard-merge) guard_merge ;;
+esac
+
 repo_root=${WORKFLOW_CHECK_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 cd "$repo_root"
 
@@ -54,13 +233,98 @@ in_test_paths() {
   return 1
 }
 
+default_test_decl='(^|[^A-Za-z0-9_])(func|fun|def|fn|function|sub|void|class|struct|enum|actor|extension|object)[[:space:]]+{name}([^A-Za-z0-9_]|$)|^[[:space:]]*{name}[[:space:]]*\([[:space:]]*\)[[:space:]]*(\{|$)|(^|[^A-Za-z0-9_])(it|test|describe|context)[[:space:]]*\([[:space:]]*["'"'"']{name}["'"'"']'
+manual_placeholders='pending|todo|tbd|tba|wip|n/?a|none|later|ok|done|yes|checked|verified|tested|works|passed|-+|\?+|\.+'
+
+regex_escape() {
+  printf '%s' "$1" | sed 's/[][\\.*+?^$(){}|]/\\&/g'
+}
+
+expand_name() {
+  local pattern=$1 name=$2 out=""
+  while case "$pattern" in *'{name}'*) true ;; *) false ;; esac; do
+    out=$out${pattern%%"{name}"*}$name
+    pattern=${pattern#*"{name}"}
+  done
+  printf '%s' "$out$pattern"
+}
+
+test_declared() {
+  local re lines
+  [ -n "$search_paths" ] || return 1
+  re=$(expand_name "${test_decl:-$default_test_decl}" "$(regex_escape "$1")")
+  # shellcheck disable=SC2086
+  if [ "$in_git" -eq 1 ]; then
+    lines=$(git grep -h -I --untracked -E -e "$re" -- $search_paths 2>/dev/null || true)
+  else
+    lines=$(grep -rhIE -e "$re" $search_paths 2>/dev/null || true)
+  fi
+  lines=$(grep -vE '^[[:space:]]*(//|#|\*|/\*|--|;|$)' <<< "$lines" || true)
+  [ -n "$lines" ]
+}
+
+default_suite_decl='(^|[^A-Za-z0-9_])(class|struct|enum|actor|extension|object|module|interface)[[:space:]]+{name}([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_])(describe|context|suite)[[:space:]]*\([[:space:]]*["'"'"']{name}["'"'"']'
+
+code_lines() {
+  grep -nE -e "$1" "$2" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*(//|#|\*|/\*|--|;|$)' || true
+}
+
+indent_of() {
+  local text=${1#*:} lead
+  lead=${text%%[![:space:]]*}
+  printf '%s' "${#lead}"
+}
+
+suite_has_method() {
+  local suite_re any_re method_re file files mline tline mnum mind tnum types
+  suite_re=$(expand_name "${suite_decl:-$default_suite_decl}" "$(regex_escape "$1")")
+  any_re=$(expand_name "${suite_decl:-$default_suite_decl}" '[A-Za-z_][A-Za-z0-9_]*')
+  method_re=$(expand_name "${test_decl:-$default_test_decl}" "$(regex_escape "$2")")
+  [ -n "$search_paths" ] || return 1
+  # shellcheck disable=SC2086
+  if [ "$in_git" -eq 1 ]; then
+    files=$(git grep -l -I --untracked -E -e "$suite_re" -- $search_paths 2>/dev/null || true)
+  else
+    files=$(grep -rlIE -e "$suite_re" $search_paths 2>/dev/null || true)
+  fi
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    types=$(code_lines "$any_re" "$file")
+    while IFS= read -r mline; do
+      [ -n "$mline" ] || continue
+      mnum=${mline%%:*}
+      mind=$(indent_of "$mline")
+      while IFS= read -r tline; do
+        [ -n "$tline" ] || continue
+        tnum=${tline%%:*}
+        [ "$tnum" -lt "$mnum" ] || continue
+        [ "$(indent_of "$tline")" -lt "$mind" ] || continue
+        grep -qE -e "$suite_re" <<< "${tline#*:}" && return 0
+        break
+      done < <(tac_lines "$types")
+    done < <(code_lines "$method_re" "$file")
+  done <<< "$files"
+  return 1
+}
+
+tac_lines() {
+  awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<< "$1"
+}
+
+manual_evidence_ok() {
+  local evidence=$1
+  grep -qiE "^(${manual_placeholders})[.!]*$" <<< "$evidence" && return 1
+  [ "$(printf '%s' "$evidence" | wc -w)" -ge 3 ]
+}
+
 trace_doc() {
-  local doc=$1 selected=${2:-} id cell rows=0 token search_paths path found want
+  local doc=$1 selected=${2:-} id cell rows=0 token path found want in_git=0 suite method
+  search_paths=""
   if [ ! -f "$doc" ]; then
     problem "trace: no such doc '$doc'"
     return
   fi
-  search_paths=""
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git=1
   for path in $test_paths; do
     [ -e "$path" ] && search_paths="$search_paths $path"
   done
@@ -77,31 +341,38 @@ trace_doc() {
       manual:*)
         evidence=${cell#manual:}
         evidence=$(printf '%s' "$evidence" | sed 's/^[[:space:]]*//')
-        if [ -z "$evidence" ] || [ "$(printf '%s' "$evidence" | tr '[:upper:]' '[:lower:]')" = pending ]; then
-          problem "trace: $doc: $id: manual evidence is empty or pending"
+        if ! manual_evidence_ok "$evidence"; then
+          problem "trace: $doc: $id: manual evidence is empty or pending (a placeholder or under three words)"
         fi
         continue
         ;;
     esac
     tokens=$(printf '%s' "$cell" | grep -oE '`[^`]+`' | tr -d '`' || true)
     if [ -z "$tokens" ]; then
-      if [ -e "$cell" ]; then
+      if [ -f "$cell" ]; then
         tokens=$cell
       else
         problem "trace: $doc: $id: no test and no manual evidence"
         continue
       fi
     fi
+    suite=""
     while IFS= read -r token; do
       token=${token%\(\)}
       found=0
-      if [ -e "$token" ]; then
+      if [ -d "$token" ]; then
+        problem "trace: $doc: $id: test '$token' not found: a folder is not a test"
+        continue
+      elif [ -f "$token" ]; then
         in_test_paths "$token" && found=1
-      elif [ -n "$search_paths" ]; then
-        # shellcheck disable=SC2086
-        grep -rqwF -- "$token" $search_paths 2>/dev/null && found=1
+      elif [[ $token =~ ^([A-Za-z_][A-Za-z0-9_]*)?\.([A-Za-z_][A-Za-z0-9_]*)$ ]]; then
+        [ -n "${BASH_REMATCH[1]}" ] && suite=${BASH_REMATCH[1]}
+        method=${BASH_REMATCH[2]}
+        [ -n "$suite" ] && suite_has_method "$suite" "$method" && found=1
+      else
+        test_declared "$token" && found=1
       fi
-      [ "$found" -eq 1 ] || problem "trace: $doc: $id: test '$token' not found"
+      [ "$found" -eq 1 ] || problem "trace: $doc: $id: test '$token' not found as a test declaration"
     done <<< "$tokens"
   done < <(awk -F'|' '{ id=$2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", id); if (id ~ /^[A-Z]+[0-9]+$/) { cell=$(NF-1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", cell); print id "\t" cell } }' "$doc")
   for want in $selected; do
