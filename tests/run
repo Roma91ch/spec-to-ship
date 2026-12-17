@@ -310,7 +310,7 @@ cat > "$fakegh" <<'GH'
 #!/usr/bin/env bash
 echo "$*" >> "${FAKE_GH_LOG:-/dev/null}"
 case "$1 $2" in
-  "pr view") if [ -f .fake-base ]; then cat .fake-base; else echo "${FAKE_BASE:-main}"; fi ;;
+  "pr view") [[ ${3:-} =~ ^[0-9a-f]{7,40}$ ]] && exit 1; if [ -f .fake-base ]; then cat .fake-base; else echo "${FAKE_BASE:-main}"; fi ;;
   "repo view") echo "${FAKE_DEFAULT:-main}" ;;
   *) exit 1 ;;
 esac
@@ -351,6 +351,15 @@ expect_gate "guard-merge: cd into a repo, then merge, asks gh there" pass "" all
 HOOK_CWD=$topicrepo
 expect_gate "guard-merge: cd back to a repo on the default branch, then push, is denied" pass "" denied "cd ../guardrepo && git push"
 expect_gate "guard-merge: git -C a repo on the default branch is denied" pass "" denied "git -C ../guardrepo push origin HEAD"
+unset HOOK_CWD
+expect_gate "guard-merge: a --match-head-commit value is not the PR argument" pass "" denied "gh pr merge --squash --match-head-commit 0123abcd4567"
+spacerepo="$work/space repo"
+rm -rf "$spacerepo"; git clone -q "$guardrepo" "$spacerepo" 2>/dev/null
+HOOK_CWD=$topicrepo
+expect_gate "guard-merge: a quoted git -C path is resolved" pass "" denied "git -C \"$guardrepo\" push origin HEAD:main"
+expect_gate "guard-merge: a quoted path with a space is resolved" pass "" denied "git -C '$spacerepo' push origin HEAD:main"
+expect_gate "guard-merge: a quoted cd is followed" pass "" denied "cd \"$spacerepo\" && git push"
+expect_gate "guard-merge: a separator inside quotes does not split" pass "" allowed "git commit -m \"wip; git push origin main\""
 unset HOOK_CWD
 expect_gate "guard-merge: the deny reason stays valid JSON" pass "" bash -c "out=\$(printf '%s' '{\"tool_input\":{\"command\":\"gh pr merge 5\\\\x \\\"y\\\"\"},\"cwd\":\"$guardrepo\"}' | WORKFLOW_CHECK_GH='$fakegh' '$check' guard-merge); python3 -c 'import json,sys; json.loads(sys.argv[1])' \"\$out\""
 git -C "$guardrepo" switch -q -c topic
