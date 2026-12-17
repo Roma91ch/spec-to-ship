@@ -270,6 +270,105 @@ expect_privacy "privacy: public repository URL is allowed" pass
 fresh; echo "see /Users/someone/work" > "$t/skipped.txt"
 expect_privacy "privacy: skipped file" pass
 
+expect_gate() {
+  local name=$1 want=$2 pattern=$3 out status
+  out=$("${@:4}" 2>&1); status=$?
+  if [ "$want" = pass ] && [ "$status" -ne 0 ]; then
+    failed=$((failed + 1)); echo "FAIL $name: expected pass, got:"; echo "$out"; return
+  fi
+  if [ "$want" = fail ] && [ "$status" -eq 0 ]; then
+    failed=$((failed + 1)); echo "FAIL $name: expected failure, got:"; echo "$out"; return
+  fi
+  if [ -n "$pattern" ] && ! grep -qE -- "$pattern" <<< "$out"; then
+    failed=$((failed + 1)); echo "FAIL $name: no line matching '$pattern' in:"; echo "$out"; return
+  fi
+  passed=$((passed + 1)); echo "ok   $name"
+}
+
+body() { printf -- "$1" > "$work/body.md"; }
+bm() { "$check" before-merge "$work/body.md"; }
+
+body '## Summary\nNo gates here.\n'
+expect_gate "before-merge: no section passes" pass "no Before merge section" bm
+body '## Before merge\n- [x] device check\n- [X] screenshot attached\n'
+expect_gate "before-merge: all ticked passes" pass "2 box\\(es\\) ticked" bm
+body '## Before merge\n- [x] device check\n- [ ] iOS 26 run\n'
+expect_gate "before-merge: an unticked box fails" fail "unticked: iOS 26 run" bm
+body '## Before merge\n- [x] device check\n## Follow-ups\n- [ ] later idea\n'
+expect_gate "before-merge: the section ends at the next heading" pass "1 box\\(es\\) ticked" bm
+body '- [ ] outside any section\n### Before merge ###\n* [ ] starred box\n'
+expect_gate "before-merge: closed heading and star bullets" fail "unticked: starred box" bm
+body '## Before merge\r\n- [ ] windows line ending\r\n'
+expect_gate "before-merge: CRLF body" fail "unticked: windows line ending$" bm
+body '## Before merge\n```\n- [ ] inside a code fence\n```\n- [x] real box\n'
+expect_gate "before-merge: boxes in a code fence are ignored" pass "1 box\\(es\\) ticked" bm
+expect_gate "before-merge: reads stdin" fail "unticked: piped" \
+  bash -c "printf '## Before merge\n- [ ] piped\n' | '$check' before-merge"
+
+fakegh=$work/fakegh
+cat > "$fakegh" <<'GH'
+#!/usr/bin/env bash
+echo "$*" >> "${FAKE_GH_LOG:-/dev/null}"
+case "$1 $2" in
+  "pr view") [[ ${3:-} =~ ^[0-9a-f]{7,40}$ ]] && exit 1; if [ -f .fake-base ]; then cat .fake-base; else echo "${FAKE_BASE:-main}"; fi ;;
+  "repo view") echo "${FAKE_DEFAULT:-main}" ;;
+  *) exit 1 ;;
+esac
+GH
+chmod +x "$fakegh"
+guardrepo=$work/guardrepo
+rm -rf "$guardrepo"; mkdir -p "$guardrepo"
+git -C "$guardrepo" init -q -b main
+git -C "$guardrepo" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+mkdir -p "$guardrepo/sub"
+
+hook() {
+  local cmd=$1
+  cmd=${cmd//\\/\\\\}; cmd=${cmd//\"/\\\"}
+  printf '{"session_id":"s","tool_name":"Bash","tool_input":{"command":"%s"},"cwd":"%s"}' "$cmd" "${HOOK_CWD:-$guardrepo}" |
+    WORKFLOW_CHECK_GH=${GUARD_GH:-$fakegh} "$check" guard-merge
+}
+denied() { local out; out=$(hook "$1"); grep -q '"permissionDecision":"deny"' <<< "$out"; }
+allowed() { local out; out=$(hook "$1") && [ -z "$out" ]; }
+
+expect_gate "guard-merge: an unrelated command passes" pass "" allowed "ls -la"
+expect_gate "guard-merge: a merge into the default branch is denied" pass "" denied "gh pr merge 5 --squash"
+export FAKE_BASE=feature/x
+expect_gate "guard-merge: a merge into a feature branch passes" pass "" allowed "gh pr merge 6 --merge"
+unset FAKE_BASE
+expect_gate "guard-merge: a PR URL is checked" pass "" denied "gh pr merge https://github.com/o/r/pull/7"
+expect_gate "guard-merge: a compound command is checked" pass "" denied "cd sub && gh pr merge 8 --body \"ship it\""
+expect_gate "guard-merge: git push to the default branch is denied" pass "" denied "git push origin main"
+expect_gate "guard-merge: git push HEAD:main is denied" pass "" denied "git push -u origin HEAD:refs/heads/main"
+expect_gate "guard-merge: plain git push on the default branch is denied" pass "" denied "git push"
+expect_gate "guard-merge: git push origin HEAD on the default branch is denied" pass "" denied "git push origin HEAD"
+topicrepo=$work/topicrepo
+rm -rf "$topicrepo"; git clone -q "$guardrepo" "$topicrepo" 2>/dev/null
+git -C "$topicrepo" switch -q -c feature/y
+echo feature/y > "$topicrepo/.fake-base"
+expect_gate "guard-merge: cd into a repo on a topic branch, then push, passes" pass "" allowed "cd $topicrepo && git push"
+expect_gate "guard-merge: cd into a repo, then merge, asks gh there" pass "" allowed "cd $topicrepo && gh pr merge 5"
+HOOK_CWD=$topicrepo
+expect_gate "guard-merge: cd back to a repo on the default branch, then push, is denied" pass "" denied "cd ../guardrepo && git push"
+expect_gate "guard-merge: git -C a repo on the default branch is denied" pass "" denied "git -C ../guardrepo push origin HEAD"
+unset HOOK_CWD
+expect_gate "guard-merge: a --match-head-commit value is not the PR argument" pass "" denied "gh pr merge --squash --match-head-commit 0123abcd4567"
+spacerepo="$work/space repo"
+rm -rf "$spacerepo"; git clone -q "$guardrepo" "$spacerepo" 2>/dev/null
+HOOK_CWD=$topicrepo
+expect_gate "guard-merge: a quoted git -C path is resolved" pass "" denied "git -C \"$guardrepo\" push origin HEAD:main"
+expect_gate "guard-merge: a quoted path with a space is resolved" pass "" denied "git -C '$spacerepo' push origin HEAD:main"
+expect_gate "guard-merge: a quoted cd is followed" pass "" denied "cd \"$spacerepo\" && git push"
+expect_gate "guard-merge: a separator inside quotes does not split" pass "" allowed "git commit -m \"wip; git push origin main\""
+unset HOOK_CWD
+expect_gate "guard-merge: the deny reason stays valid JSON" pass "" bash -c "out=\$(printf '%s' '{\"tool_input\":{\"command\":\"gh pr merge 5\\\\x \\\"y\\\"\"},\"cwd\":\"$guardrepo\"}' | WORKFLOW_CHECK_GH='$fakegh' '$check' guard-merge); python3 -c 'import json,sys; json.loads(sys.argv[1])' \"\$out\""
+git -C "$guardrepo" switch -q -c topic
+expect_gate "guard-merge: plain git push on a topic branch passes" pass "" allowed "git push -u origin topic"
+expect_gate "guard-merge: deleting a remote topic branch passes" pass "" allowed "git push origin --delete topic"
+GUARD_GH=/nonexistent
+expect_gate "guard-merge: a missing gh fails open with a note" pass "gh not found" hook "gh pr merge 9"
+unset GUARD_GH
+
 echo
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

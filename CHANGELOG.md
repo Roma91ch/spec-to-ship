@@ -16,6 +16,7 @@ Breaking: behavior docs that passed `trace` before can fail now.
 - Legacy behavior docs: a doc without a rule table gains one for the rules a pull request changes, in the same pull request.
 - Integration check: before a child merges into the feature branch, `ship-issue` merges the feature branch's latest tip into it and runs the full project checks and `trace` over the rules of every integrated child, so one parallel child cannot regress another unseen.
 - `ship-issue` runs `review-fix-loop` once per child or single issue, before its PR opens, instead of leaving when to run it open.
+- Optional merge gates, offered by `workflow-init`: `workflow-check before-merge` fails while a `Before merge` box in a PR body is unticked, run by the CI template `.agents/templates/before-merge.yml`; `workflow-check guard-merge` is a Claude Code `PreToolUse` hook (`.agents/adapters/claude-code/merge-guard.md`) that denies an agent's `gh pr merge` or `git push` into the default branch. Without branch protection the CI check warns but does not block.
 
 ## 0.1.1
 

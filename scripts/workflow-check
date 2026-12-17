@@ -2,6 +2,184 @@
 # shellcheck disable=SC2154
 set -euo pipefail
 
+before_merge() {
+  local src=${1:--} line text in_section=0 fence=0 found=0 ticked=0 open=0
+  [ "$src" = - ] && src=/dev/stdin
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    if [[ $line =~ ^[[:space:]]{0,3}(\`\`\`|~~~) ]]; then
+      fence=$((1 - fence))
+      continue
+    fi
+    [ "$fence" -eq 1 ] && continue
+    if [[ $line =~ ^[[:space:]]{0,3}#{1,6}[[:space:]]+(.*)$ ]]; then
+      text=$(printf '%s' "${BASH_REMATCH[1]}" | sed -E 's/[[:space:]#]+$//' | tr '[:upper:]' '[:lower:]')
+      if [ "$text" = "before merge" ]; then in_section=1; found=1; else in_section=0; fi
+      continue
+    fi
+    [ "$in_section" -eq 1 ] || continue
+    if [[ $line =~ ^[[:space:]]*[-*+][[:space:]]+\[[[:space:]]\][[:space:]]*(.*)$ ]]; then
+      echo "workflow-check: before-merge: unticked: ${BASH_REMATCH[1]}"
+      open=$((open + 1))
+    elif [[ $line =~ ^[[:space:]]*[-*+][[:space:]]+\[[xX]\] ]]; then
+      ticked=$((ticked + 1))
+    fi
+  done < "$src"
+  if [ "$open" -ne 0 ]; then
+    echo "workflow-check: before-merge: $open unticked box(es); tick each one as its evidence is verified"
+    return 1
+  fi
+  if [ "$found" -eq 0 ]; then
+    echo "workflow-check: before-merge: no Before merge section"
+  else
+    echo "workflow-check: before-merge: $ticked box(es) ticked"
+  fi
+}
+
+guard_deny() {
+  set -- "${1//[\\\"]/}" "${2//[\\\"]/}"
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
+    "spec-to-ship merge guard: $1 targets the default branch '$2'. Agents never merge or push to it; the user does that themselves."
+  exit 0
+}
+
+guard_note() {
+  echo "workflow-check: guard-merge: $1; not checked" >&2
+  exit 0
+}
+
+guard_sep=$'\x1f'
+
+shell_words() {
+  local s=$1 i c q="" tok="" have=0
+  guard_words=()
+  for ((i = 0; i < ${#s}; i++)); do
+    c=${s:i:1}
+    if [ -n "$q" ]; then
+      if [ "$c" = "$q" ]; then
+        q=""
+      elif [ "$q" = '"' ] && [ "$c" = '\' ]; then
+        i=$((i + 1)); tok+=${s:i:1}
+      else
+        tok+=$c
+      fi
+      continue
+    fi
+    case "$c" in
+      "'" | '"') q=$c; have=1 ;;
+      '\') i=$((i + 1)); tok+=${s:i:1}; have=1 ;;
+      ' ' | $'\t')
+        [ "$have" -eq 1 ] && guard_words+=("$tok"); tok=""; have=0 ;;
+      $'\n' | ';' | '&' | '|' | '(' | ')')
+        [ "$have" -eq 1 ] && guard_words+=("$tok"); tok=""; have=0
+        guard_words+=("$guard_sep") ;;
+      *) tok+=$c; have=1 ;;
+    esac
+  done
+  [ "$have" -eq 1 ] && guard_words+=("$tok")
+  guard_words+=("$guard_sep")
+}
+
+guard_abs() {
+  case "$2" in
+    /*) printf '%s' "$2" ;;
+    \~) printf '%s' "$HOME" ;;
+    \~/*) printf '%s/%s' "$HOME" "${2#\~/}" ;;
+    *) printf '%s/%s' "$1" "$2" ;;
+  esac
+}
+
+guard_pr_merge() {
+  local rdir=$1 gh=$2 arg="" w repo="" base default
+  shift 2
+  while [ "$#" -gt 0 ]; do
+    w=$1; shift
+    case "$w" in
+      -R | --repo) repo=${1:-}; shift || : ;;
+      --repo=*) repo=${w#--repo=} ;;
+      -b | --body | -F | --body-file | -t | --subject | -A | --author-email | --match-head-commit) shift || : ;;
+      -*) ;;
+      *) [ -z "$arg" ] && arg=$w ;;
+    esac
+  done
+  if [[ $arg =~ github\.com/([^/]+/[^/]+)/pull/ ]]; then repo=${BASH_REMATCH[1]}; fi
+  command -v "$gh" >/dev/null 2>&1 || guard_note "gh not found"
+  cd "$rdir" 2>/dev/null || guard_note "cannot enter $rdir"
+  base=$("$gh" pr view ${arg:+"$arg"} ${repo:+--repo "$repo"} --json baseRefName --jq .baseRefName 2>/dev/null) || guard_note "could not read the pull request's base"
+  default=$("$gh" repo view ${repo:+"$repo"} --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null) || guard_note "could not read the default branch"
+  if [ -n "$base" ] && [ "$base" = "$default" ]; then guard_deny "gh pr merge${arg:+ $arg}" "$default"; fi
+}
+
+guard_push() {
+  local dir=$1 gh=$2 w default branch refspecs=()
+  shift 2
+  while [ "$#" -gt 0 ] && [[ $1 == -* ]]; do
+    case "$1" in
+      -C) dir=$(guard_abs "$dir" "${2:-.}"); shift; shift || : ;;
+      -c) shift; shift || : ;;
+      *) shift ;;
+    esac
+  done
+  [ "${1:-}" = push ] || return 0
+  shift
+  for w in "$@"; do
+    case "$w" in -*) ;; *) refspecs+=("$w") ;; esac
+  done
+  default=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null) && default=${default#origin/}
+  if [ -z "$default" ]; then
+    command -v "$gh" >/dev/null 2>&1 || guard_note "gh not found"
+    default=$(cd "$dir" && "$gh" repo view --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null) || guard_note "could not read the default branch"
+  fi
+  [ -n "$default" ] || return 0
+  branch=$(git -C "$dir" branch --show-current 2>/dev/null || true)
+  if [ "${#refspecs[@]}" -le 1 ]; then
+    if [ "$branch" = "$default" ]; then guard_deny "git push from '$branch'" "$default"; fi
+    return 0
+  fi
+  for w in "${refspecs[@]:1}"; do
+    w=${w#+}; w=${w##*:}; w=${w#refs/heads/}
+    case "$w" in HEAD | @) w=$branch ;; esac
+    if [ "$w" = "$default" ]; then guard_deny "git push to '$w'" "$default"; fi
+  done
+}
+
+guard_merge() {
+  local input cmd rdir w out="" seg=()
+  local gh=${WORKFLOW_CHECK_GH:-gh}
+  input=$(cat)
+  [[ $input =~ \"command\"[[:space:]]*:[[:space:]]*\"((\\.|[^\"\\])*)\" ]] || exit 0
+  cmd=${BASH_REMATCH[1]}
+  case "$cmd" in *"pr merge"* | *git*push*) ;; *) exit 0 ;; esac
+  cmd=${cmd//\\n/$'\n'}
+  cmd=${cmd//\\t/$'\t'}
+  cmd=${cmd//\\\"/\"}
+  cmd=${cmd//\\\\/\\}
+  rdir=.
+  if [[ $input =~ \"cwd\"[[:space:]]*:[[:space:]]*\"((\\.|[^\"\\])*)\" ]]; then
+    rdir=${BASH_REMATCH[1]}
+  fi
+  shell_words "$cmd"
+  for w in "${guard_words[@]}"; do
+    if [ "$w" != "$guard_sep" ]; then seg+=("$w"); continue; fi
+    [ "${#seg[@]}" -eq 0 ] && continue
+    while [ "${#seg[@]}" -gt 0 ] && [[ ${seg[0]} == *=* ]] && [[ ${seg[0]} != -* ]]; do seg=("${seg[@]:1}"); done
+    case "${seg[0]:-} ${seg[1]:-} ${seg[2]:-}" in
+      "cd "*) rdir=$(guard_abs "$rdir" "${seg[1]:-$HOME}") ;;
+      "gh pr merge") out=$(guard_pr_merge "$rdir" "$gh" "${seg[@]:3}") ;;
+      "git "*) out=$(guard_push "$rdir" "$gh" "${seg[@]:1}") ;;
+      *) out="" ;;
+    esac
+    if [ -n "$out" ]; then printf '%s\n' "$out"; exit 0; fi
+    seg=()
+  done
+  exit 0
+}
+
+case "${1:-}" in
+  before-merge) shift; before_merge "$@"; exit ;;
+  guard-merge) guard_merge ;;
+esac
+
 repo_root=${WORKFLOW_CHECK_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 cd "$repo_root"
 

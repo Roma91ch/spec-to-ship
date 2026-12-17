@@ -16,6 +16,7 @@
 | Bot re-triggers are opt-in | A re-trigger posts on GitHub in the user's name; `review.retrigger: auto` allows 2 | `.agents/workflow/agent-workflow.md`, Review budget |
 | Behavior docs without a rule table convert on touch | Converting every old doc at once is a rewrite nobody reviews | `.agents/workflow/agent-workflow.md`, Legacy behavior docs |
 | A child merges only after checks on top of the latest feature branch | Parallel children are each green alone; a regression between them would surface only at Finish, under later merges | `.agents/workflow/agent-workflow.md`, Pull requests and completion |
+| Merge gates get optional tooling, not only prose | A rule an agent reads can still be skipped; a red check or a denied command cannot be missed | `.agents/adapters/claude-code/merge-guard.md` in an install, `templates/github/before-merge.yml` |
 | A privacy gate runs on every change | The repository must hold nothing from a private project | `scripts/workflow-check privacy` |
 
 ## Installer

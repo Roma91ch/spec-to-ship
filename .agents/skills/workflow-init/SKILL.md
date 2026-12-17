@@ -23,8 +23,11 @@ Take a repository from "just installed" to "ready for `spec` and `pick-next`". I
    - the ADR folder with `.agents/templates/adr-template.md` as `0000-template.md`;
    - the behavior-doc template, copied from `.agents/workflow/behavior-doc-template.md` into the behavior docs folder.
 5. **Status labels.** Run `scripts/status-labels --list`, show which of the eight lifecycle labels are missing, and ask. Run `scripts/status-labels --create --yes` only after the user says yes.
-6. **Health check.** Run `scripts/health-check` again and report each line: installed version, `gh` authentication, sub-issue and dependency API availability, `workflow-check`. A `warn` reading "unverified" means the repository has no issues yet; the first spec run confirms it.
+6. **Merge gates (optional).** Offer each and apply it only after the user says yes:
+   - the `Before merge` CI check: copy `.agents/templates/before-merge.yml` to `.github/workflows/before-merge.yml`. Say that without branch protection on the default branch the red check warns but does not block a merge;
+   - the merge guard hook, for each installed agent whose adapter ships `.agents/adapters/<agent>/merge-guard.md`: follow that file, reading the agent's settings file first and merging the hook into it, keeping every existing setting. Say that with it on the agent cannot merge into the default branch even when asked.
+7. **Health check.** Run `scripts/health-check` again and report each line: installed version, `gh` authentication, sub-issue and dependency API availability, `workflow-check`. A `warn` reading "unverified" means the repository has no issues yet; the first spec run confirms it.
 
 ## Report
 
-End with what was written, what was skipped because it existed, the labels created, and the health-check lines. Leave committing to the user.
+End with what was written, what was skipped because it existed, the labels created, the merge gates added, and the health-check lines. Leave committing to the user.
