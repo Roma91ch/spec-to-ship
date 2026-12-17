@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.2.0
 
 Breaking: behavior docs that passed `trace` before can fail now.
 
