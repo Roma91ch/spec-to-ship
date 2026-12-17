@@ -372,6 +372,7 @@ HOOK_CWD=$topicrepo
 expect_gate "guard-merge: cd back to a repo on the default branch, then push, is denied" pass "" denied "cd ../guardrepo && git push"
 expect_gate "guard-merge: git -C a repo on the default branch is denied" pass "" denied "git -C ../guardrepo push origin HEAD"
 unset HOOK_CWD
+expect_gate "guard-merge: disabling auto-merge passes" pass "" allowed "gh pr merge 5 --disable-auto"
 expect_gate "guard-merge: a --match-head-commit value is not the PR argument" pass "" denied "gh pr merge --squash --match-head-commit 0123abcd4567"
 spacerepo="$work/space repo"
 rm -rf "$spacerepo"; git clone -q "$guardrepo" "$spacerepo" 2>/dev/null

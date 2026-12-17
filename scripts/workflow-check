@@ -97,6 +97,7 @@ guard_pr_merge() {
     case "$w" in
       -R | --repo) repo=${1:-}; shift || : ;;
       --repo=*) repo=${w#--repo=} ;;
+      --disable-auto) return 0 ;;
       -b | --body | -F | --body-file | -t | --subject | -A | --author-email | --match-head-commit) shift || : ;;
       -*) ;;
       *) [ -z "$arg" ] && arg=$w ;;
