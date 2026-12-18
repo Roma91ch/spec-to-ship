@@ -316,6 +316,10 @@ body '## Before merge\n- [x] device check\n- [ ] iOS 26 run\n'
 expect_gate "before-merge: an unticked box fails" fail "unticked: iOS 26 run" bm
 body '## Before merge\n- [x] device check\n## Follow-ups\n- [ ] later idea\n'
 expect_gate "before-merge: the section ends at the next heading" pass "1 box\\(es\\) ticked" bm
+body '## Before merge\n- [x] device check\n### Device validation\n- [ ] iPad run\n## Notes\n- [ ] not a gate\n'
+expect_gate "before-merge: a subheading stays in the section" fail "unticked: iPad run$" bm
+body '### Before merge\n- [x] device check\n## Follow-ups\n- [ ] later idea\n'
+expect_gate "before-merge: a higher heading ends the section" pass "1 box\\(es\\) ticked" bm
 body '- [ ] outside any section\n### Before merge ###\n* [ ] starred box\n'
 expect_gate "before-merge: closed heading and star bullets" fail "unticked: starred box" bm
 body '## Before merge\r\n- [ ] windows line ending\r\n'

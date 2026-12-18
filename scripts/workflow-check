@@ -3,7 +3,7 @@
 set -euo pipefail
 
 before_merge() {
-  local src=${1:--} line text in_section=0 fence=0 found=0 ticked=0 open=0
+  local src=${1:--} line text level in_section=0 fence=0 found=0 ticked=0 open=0
   [ "$src" = - ] && src=/dev/stdin
   while IFS= read -r line || [ -n "$line" ]; do
     line=${line%$'\r'}
@@ -12,12 +12,18 @@ before_merge() {
       continue
     fi
     [ "$fence" -eq 1 ] && continue
-    if [[ $line =~ ^[[:space:]]{0,3}#{1,6}[[:space:]]+(.*)$ ]]; then
-      text=$(printf '%s' "${BASH_REMATCH[1]}" | sed -E 's/[[:space:]#]+$//' | tr '[:upper:]' '[:lower:]')
-      if [ "$text" = "before merge" ]; then in_section=1; found=1; else in_section=0; fi
+    if [[ $line =~ ^[[:space:]]{0,3}(#{1,6})[[:space:]]+(.*)$ ]]; then
+      level=${#BASH_REMATCH[1]}
+      text=$(printf '%s' "${BASH_REMATCH[2]}" | sed -E 's/[[:space:]#]+$//' | tr '[:upper:]' '[:lower:]')
+      if [ "$text" = "before merge" ]; then
+        in_section=$level
+        found=1
+      elif [ "$level" -le "$in_section" ]; then
+        in_section=0
+      fi
       continue
     fi
-    [ "$in_section" -eq 1 ] || continue
+    [ "$in_section" -gt 0 ] || continue
     if [[ $line =~ ^[[:space:]]*[-*+][[:space:]]+\[[[:space:]]\][[:space:]]*(.*)$ ]]; then
       echo "workflow-check: before-merge: unticked: ${BASH_REMATCH[1]}"
       open=$((open + 1))

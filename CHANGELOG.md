@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.2.1
+
+- Fix: `workflow-check before-merge` keeps a subheading inside the `Before merge` section, so an unticked box under `### Device validation` fails the check; the section ends at a heading of the same or a higher level.
+
 ## 0.2.0
 
 Breaking: behavior docs that passed `trace` before can fail now.
