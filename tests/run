@@ -266,6 +266,12 @@ expect_trace_pass "trace: selector skips rules outside the delivery" R1
 expect_trace_fail "trace: selector still fails a selected rule" "R2: manual evidence" R1 R2
 expect_trace_fail "trace: selector rejects an unknown rule" "R9: no such rule" R1 R9
 
+fresh; write_doc '| R3 | Ok | `test_widget_renders` |
+| R3a | Inserted later | `nothing_here` |
+| R3b | Inserted later too | manual: pending |'
+expect_trace_fail "trace: a rule ID with a letter suffix is checked" "R3a: test 'nothing_here' not found"
+expect_trace_fail "trace: selector takes a rule ID with a letter suffix" "R3b: manual evidence" R3 R3b
+
 fresh; printf '# No table\n' > "$t/doc.md"
 expect_trace_fail "trace: doc without rule rows" "no rule rows found"
 
