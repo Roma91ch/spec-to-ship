@@ -4,7 +4,7 @@ Provider- and tool-agnostic process for agent work on a GitHub-tracked repositor
 
 | File | Holds |
 | --- | --- |
-| [agent-workflow.md](agent-workflow.md) | Lifecycle, claim protocol, pick-next modes, pull requests |
+| [agent-workflow.md](agent-workflow.md) | Shared rules: lifecycle, claims, authority, budgets, traceability, completion |
 | [agents.md](agents.md) | Roles and the agents filling them; routing |
 | [orchestration.md](orchestration.md) | Methods, worktrees, delegation, tracker |
 | [behavior-doc-template.md](behavior-doc-template.md) | Behavior doc with the ID / Rule / Test table |
