@@ -2,7 +2,9 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.3.0
+
+Breaking: a behavior doc with a rule such as `R3a` that has no valid test now fails `trace`.
 
 - Each workflow rule has one owner: `agent-workflow.md` keeps the rules several skills share, and a procedure only one skill runs (taking a not-ready issue, pick-next modes, the review-fix-loop hand-off, finish-task's issue updates, the plan's contents) lives in that skill. Skills point to the owner instead of restating it. The files a `pick-next` run reads shrink from 37.9 KB to 34.5 KB, a `ship-issue` run's from 54.1 KB to 50.2 KB.
 - Fix: `workflow-check trace` checks rules whose ID has a letter suffix (`R3a`, added between `R3` and `R4`); it skipped them silently before, so a doc could pass with such a rule untested.
