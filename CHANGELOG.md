@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Each workflow rule has one owner: `agent-workflow.md` keeps the rules several skills share, and a procedure only one skill runs (taking a not-ready issue, pick-next modes, the review-fix-loop hand-off, finish-task's issue updates, the plan's contents) lives in that skill. Skills point to the owner instead of restating it. The files a `pick-next` run reads shrink from 37.9 KB to 34.5 KB, a `ship-issue` run's from 54.1 KB to 50.2 KB.
+
 ## 0.2.1
 
 - Fix: `workflow-check before-merge` keeps a subheading inside the `Before merge` section, so an unticked box under `### Device validation` fails the check; the section ends at a heading of the same or a higher level.
