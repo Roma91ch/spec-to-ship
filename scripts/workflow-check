@@ -380,7 +380,7 @@ trace_doc() {
       fi
       [ "$found" -eq 1 ] || problem "trace: $doc: $id: test '$token' not found as a test declaration"
     done <<< "$tokens"
-  done < <(awk -F'|' '{ id=$2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", id); if (id ~ /^[A-Z]+[0-9]+$/) { cell=$(NF-1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", cell); print id "\t" cell } }' "$doc")
+  done < <(awk -F'|' '{ id=$2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", id); if (id ~ /^[A-Z]+[0-9]+[a-z]?$/) { cell=$(NF-1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", cell); print id "\t" cell } }' "$doc")
   for want in $selected; do
     grep -qE "^\\|[[:space:]]*${want}[[:space:]]*\\|" "$doc" || problem "trace: $doc: $want: no such rule"
   done
