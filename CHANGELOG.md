@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - `ios` pack: workers build into `~/DerivedData-workers/<workspace-name>` (outside the repo) instead of a per-path DerivedData folder that was never reused, and clean up their folder and the simulators they created when the task ends. The convention is in the pack's `project-example.md` and the `device-validation` skill.
 - `ios` pack: `prune-derived-data` (`--dry-run`, `--days`, default 7) removes stale worker folders, with a weekly launchd plist. `install.sh --pack ios` installs both under `.agents/packs/ios/scripts/`; it never installs or loads the job, and `--update` carries them to existing installs.
 - Core: `finish-task` runs the project's `worker cleanup` (new key in the `project.md` template and the pack examples), with no stack words.
+- `ios` pack: `duo-rotate.sh` rotates a booted simulator and sets the iPhone Duo fold pose headlessly, verifying the result. It sits next to the `device-validation` skill (installed as `.agents/skills/device-validation/duo-rotate.sh`, lock-tracked, executable), and the skill documents its usage, failure modes and the requirement that the RocketSim CLI is on PATH.
 
 ## 0.3.0
 

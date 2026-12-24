@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+script=$here/../.agents/packs/ios/skills/device-validation/duo-rotate.sh
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+passed=0
+failed=0
+
+ok() { passed=$((passed + 1)); echo "ok   $1"; }
+bad() { failed=$((failed + 1)); echo "FAIL $1${2:+: $2}"; }
+
+# fails NAME PATTERN ARGS...: exits 1 and prints PATTERN on stderr. PATH holds no rocketsim and
+# no simctl, so a run that got past validation would fail differently.
+fails() {
+  local name=$1 pattern=$2 out status
+  shift 2
+  out=$(PATH="$work/bin" "$script" "$@" 2>&1 >/dev/null)
+  status=$?
+  if [ "$status" -eq 1 ] && grep -q -- "$pattern" <<<"$out"; then ok "$name"; else bad "$name" "status $status: $out"; fi
+}
+
+mkdir "$work/bin"
+for tool in bash env cat; do ln -s "$(command -v "$tool")" "$work/bin/$tool"; done
+
+check_exec() { if [ -x "$script" ]; then ok "script is executable"; else bad "script is executable"; fi; }
+check_exec
+
+fails "no arguments print usage" "usage:"
+fails "device without orientation prints usage" "usage:" "some-udid"
+fails "unknown orientation is rejected" "bad orientation 'sideways'" "some-udid" sideways
+fails "orientation names are case sensitive" "bad orientation 'Portrait'" "some-udid" Portrait
+fails "unknown pose is rejected" "bad pose 'flat'" "some-udid" portrait flat
+fails "missing RocketSim CLI is reported" "rocketsim CLI not on PATH" "some-udid" portrait
+fails "missing RocketSim CLI is reported with a pose" "rocketsim CLI not on PATH" "some-udid" landscapeLeft book shot.png
+
+# Mocked rocketsim, xcrun and md5 on PATH. MOCK_KIND (duo|phone) picks the simulator,
+# MOCK_ROTATE_STATUS and MOCK_ROTATE_OUT what `interact rotate` does; the canvas is always tall.
+mkdir "$work/mock"
+cat >"$work/mock/xcrun" <<'MOCK'
+#!/usr/bin/env bash
+type=com.apple.CoreSimulator.SimDeviceType.iPad-Pro
+[ "${MOCK_KIND:-phone}" = duo ] && type=com.apple.CoreSimulator.SimDeviceType.iPhone-Duo
+printf '{"devices":{"rt":[{"udid":"U1","name":"Sim","state":"Booted","deviceTypeIdentifier":"%s"}]}}\n' "$type"
+MOCK
+cat >"$work/mock/rocketsim" <<'MOCK'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "interact rotate") echo "${MOCK_ROTATE_OUT:-rotated}"; exit "${MOCK_ROTATE_STATUS:-0}" ;;
+  "duo hinge") echo '{"hinge_state":"closed"}' ;;
+  "duo pose") ;;
+esac
+case "$1" in
+  elements) echo '{"canvasSize":[1398,2034]}' ;;
+  screenshot) echo png ;;
+esac
+MOCK
+printf '#!/usr/bin/env bash\necho abc\n' >"$work/mock/md5"
+chmod +x "$work/mock/xcrun" "$work/mock/rocketsim" "$work/mock/md5"
+
+# rotates KIND STATUS OUT: runs `portrait` against the mock and returns the script's exit status.
+rotates() {
+  MOCK_KIND=$1 MOCK_ROTATE_STATUS=$2 MOCK_ROTATE_OUT=$3 PATH="$work/mock:$PATH" "$script" Sim portrait >"$work/out" 2>&1
+}
+expect() { # NAME WANT-STATUS(0|fail) [PATTERN]
+  local name=$1 want=$2 pattern=${3:-} status=0
+  [ "$want" = 0 ] || status=1
+  if [ "$last" = "$status" ] || { [ "$want" != 0 ] && [ "$last" != 0 ]; }; then
+    if [ -z "$pattern" ] || grep -q -- "$pattern" "$work/out"; then ok "$name"; return; fi
+  fi
+  bad "$name" "exit $last: $(cat "$work/out")"
+}
+
+rotates phone 1 "error: no such device"; last=$?
+expect "a failing rotate on a non-Duo simulator aborts even when the canvas is already right" fail "rotate portrait failed"
+rotates phone 1 "wait_timeout"; last=$?
+expect "wait_timeout on a non-Duo simulator aborts" fail "rotate portrait failed"
+rotates duo 1 "error: boom"; last=$?
+expect "a non-wait_timeout failure on a Duo aborts" fail "rotate portrait failed"
+rotates duo 1 "wait_timeout"; last=$?
+expect "wait_timeout on a Duo with the expected canvas still succeeds" 0 "^ok U1 portrait"
+rotates phone 0 "rotated"; last=$?
+expect "a successful rotate succeeds" 0 "^ok U1 portrait"
+
+echo
+echo "$passed passed, $failed failed"
+[ "$failed" -eq 0 ]
