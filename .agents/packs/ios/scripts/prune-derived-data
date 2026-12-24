@@ -2,10 +2,11 @@
 set -euo pipefail
 
 # Deletes entries in ~/DerivedData-workers (override: WORKER_DERIVED_DATA) in which nothing, at any
-# depth, was modified for N days (default 7): the safety net for workers that crashed before cleaning up.
+# depth, was modified for N full days (default 7, minimum 1; --days 0 is rejected because it would
+# delete builds that are running right now): the safety net for workers that crashed before cleaning up.
 # Never touches ~/Library/Developer/Xcode/DerivedData or any simulator.
 #
-# Usage: prune-derived-data [--dry-run] [--days N]
+# Usage: prune-derived-data [--dry-run] [--days N]   (N is a whole number of days, at least 1)
 #
 # Weekly launchd install (not done automatically; run from the main checkout, not a task worktree
 # that gets deleted):
@@ -24,19 +25,20 @@ while [[ $# -gt 0 ]]; do
   case $1 in
     --dry-run) dry_run=1 ;;
     --days) days=${2:?--days needs a number}; shift ;;
-    *) echo "usage: $0 [--dry-run] [--days N]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--dry-run] [--days N]  (N >= 1 whole days; --days 0 is rejected)" >&2; exit 2 ;;
   esac
   shift
 done
 
 [[ $days =~ ^[0-9]+$ ]] || { echo "--days must be a whole number" >&2; exit 2; }
+(( days >= 1 )) || { echo "--days must be at least 1: 0 would delete builds that are still running" >&2; exit 2; }
 [[ -d $root ]] || { echo "nothing to do: $root does not exist"; exit 0; }
 
 # An entry is stale only when nothing inside it changed within the threshold: the entry's own mtime
 # does not move when files deeper down are rewritten.
 is_stale() {
   local recent
-  recent=$(find "$1" -mtime -"$((days + 1))" -print -quit)
+  recent=$(find "$1" -mtime -"$days" -print -quit)
   [[ -z $recent ]]
 }
 

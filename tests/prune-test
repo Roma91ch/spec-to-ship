@@ -57,9 +57,22 @@ fresh
 run --days 100000 >/dev/null 2>&1
 [ -d "$root/old-a" ] && [ -d "$root/old-b" ] && ok "--days raises the threshold" || bad "--days raises the threshold"
 
+# touch -t stamp for N hours ago, portable between GNU date (Linux) and BSD date (macOS)
+hours_ago() { date -d "$1 hours ago" +%Y%m%d%H%M 2>/dev/null || date -v-"$1"H +%Y%m%d%H%M; }
+
 fresh
-touch "$root/new" "$root/old-b"
-grep -q "found in" <<<"$(run --days 0 --dry-run 2>&1)" && ok "--days 0 is accepted" || bad "--days 0 is accepted"
+mkdir -p "$root/aged-out/Build" "$root/aged-in/Build"
+touch "$root/aged-out/Build/f" "$root/aged-in/Build/f"
+stale=$(hours_ago 180); recent=$(hours_ago 156)
+touch -t "$stale" "$root/aged-out/Build/f" "$root/aged-out/Build" "$root/aged-out"
+touch -t "$recent" "$root/aged-in/Build/f" "$root/aged-in/Build" "$root/aged-in"
+out=$(run --days 7 2>&1)
+[ ! -e "$root/aged-out" ] && ok "an entry untouched for 7.5 days is removed with --days 7" || bad "7.5-day entry removed" "$out"
+[ -d "$root/aged-in" ] && ok "an entry touched 6.5 days ago is kept with --days 7" || bad "6.5-day entry kept" "$out"
+
+fresh
+out=$(run --days 0 2>&1); status=$?
+[ "$status" -ne 0 ] && grep -q "at least 1" <<<"$out" && [ -d "$root/old-a" ] && [ -d "$root/new" ] && ok "--days 0 is rejected and removes nothing" || bad "--days 0 is rejected" "$out"
 
 fresh
 out=$(run --days nope 2>&1); status=$?
