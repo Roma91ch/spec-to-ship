@@ -22,8 +22,9 @@ Run after the user says the pull request is merged. Read [the repository workflo
    git push origin --delete <branch>   # skip if GitHub already deleted it
    ```
    Use `-D` because a squash merge leaves the local branch looking unmerged.
-4. **Return the root repo to `main`:** `git checkout main && git pull --ff-only`, then show the latest commits. If the root repo has uncommitted changes or is on another branch with work in it, stop and ask instead of switching.
-5. **Update the linked issues.** For each issue the PR closes or refs (`Closes #N`, `Refs #N`), without asking:
+4. **Run the project's worker cleanup** (`worker cleanup` in `.agents/project.md`; skip when it names none). It removes only what this worker created, by the name or id it created; never touch anything else. Report what was removed.
+5. **Return the root repo to `main`:** `git checkout main && git pull --ff-only`, then show the latest commits. If the root repo has uncommitted changes or is on another branch with work in it, stop and ask instead of switching.
+6. **Update the linked issues.** For each issue the PR closes or refs (`Closes #N`, `Refs #N`), without asking:
    - Tick every acceptance-criteria checkbox the merged work satisfies and verified, by editing the issue body. Leave a box unticked when its work was not done, and say which in the comment.
    - Complete only a fully satisfied issue: when every box is ticked, set the Project status (or the single `status:*` label) to `Done`, or `Integrated` when the PR targeted a feature branch, and close it once the work reached the default branch. When any box stays unticked, keep the current status, do not close it, list the remaining work in the comment and ask one structured question, recommended option first: close it and open a follow-up issue for the unticked boxes (only after the user picks this; the follow-up links back, states only the remaining criteria and starts at `Triage`), keep it open as is, or accept the unticked boxes as not needed and complete it. Never create the follow-up unasked, and never close a child issue early under an umbrella run by `ship-issue`. A partly addressing PR should have used `Refs #N`, not `Closes #N`; report it if it used `Closes`.
    - Post a short comment: merge commit, what was verified, and what was skipped or only partly checked.

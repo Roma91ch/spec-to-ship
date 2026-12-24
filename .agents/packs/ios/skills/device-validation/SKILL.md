@@ -35,22 +35,22 @@ A post-tap screenshot or element list proves the **end state** only, never that 
 
 ## 2 · Build from the worktree and install
 
-Build the checkout you changed, with its own DerivedData, so another worktree's build isn't installed by mistake:
+Build the checkout you changed, with its own DerivedData (`~/DerivedData-workers/<workspace-name>`, see Worker build output in the pack's `project-example.md`), so another worktree's build isn't installed by mistake:
 
 ```bash
 udid=$(xcrun simctl list devices available | grep "<simulator name>" | grep Booted | head -1 | sed -E 's/.*\(([-A-F0-9]+)\).*/\1/')
 [ -z "$udid" ] && udid=$(xcrun simctl list devices available | grep "<simulator name>" | head -1 | sed -E 's/.*\(([-A-F0-9]+)\).*/\1/')
 xcrun simctl boot "$udid" 2>/dev/null || true
 xcodebuild -project <project> -scheme <scheme> -destination "id=$udid" \
-  -derivedDataPath /tmp/dd-$(basename "$PWD") build 2>&1 | grep -E "error:|\*\* BUILD"
-xcrun simctl install "$udid" "$(find /tmp/dd-$(basename "$PWD") -name <App>.app -path '*iphonesimulator*' | head -1)"
+  -derivedDataPath ~/DerivedData-workers/$(basename "$PWD") build 2>&1 | grep -E "error:|\*\* BUILD"
+xcrun simctl install "$udid" "$(find ~/DerivedData-workers/$(basename "$PWD") -name <App>.app -path '*iphonesimulator*' | head -1)"
 xcrun simctl terminate "$udid" <bundle id> 2>/dev/null; xcrun simctl launch "$udid" <bundle id>
 ```
 
 The project, scheme, simulator name, app name and bundle id come from `.agents/project.md`.
 
 - Use `id=<udid>`, not `name=<device>,OS=latest`: the simulator name can carry a suffix such as `(iOS 27)`.
-- Fresh state (first launch, onboarding, first-run setup): `xcrun simctl uninstall "$udid" <bundle id>` before installing. Auto mode can block the uninstall as irreversible even on a simulator you created; do not work around it, create a fresh one instead (`xcrun simctl create "<device> w<task>" <device type id> <runtime id>`) and delete it when done.
+- Fresh state (first launch, onboarding, first-run setup): `xcrun simctl uninstall "$udid" <bundle id>` before installing. Auto mode can block the uninstall as irreversible even on a simulator you created; do not work around it, create a fresh one instead (`xcrun simctl create "<device> w<task>" <device type id> <runtime id>`) and delete it when done. Delete every simulator you create when the task ends, and never another.
 - Physical phone: the project's run-on-device skill. If it reports the device is locked, ask the user to unlock it and open the app.
 
 ## 3 · Pick the driver, then drive the screen

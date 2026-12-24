@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Deletes entries in ~/DerivedData-workers (override: WORKER_DERIVED_DATA) not modified for N days
+# (default 7): the safety net for workers that crashed before cleaning up.
+# Never touches ~/Library/Developer/Xcode/DerivedData or any simulator.
+#
+# Usage: prune-derived-data [--dry-run] [--days N]
+#
+# Weekly launchd install (not done automatically; run from the main checkout, not a task worktree
+# that gets deleted):
+#   mkdir -p ~/Library/Logs
+#   sed "s#__SCRIPT__#$PWD/.agents/packs/ios/scripts/prune-derived-data#g" \
+#     .agents/packs/ios/scripts/prune-derived-data.plist \
+#     > ~/Library/LaunchAgents/com.spec-to-ship.prune-derived-data.plist
+#   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.spec-to-ship.prune-derived-data.plist
+# Remove: launchctl bootout gui/$(id -u)/com.spec-to-ship.prune-derived-data
+
+root=${WORKER_DERIVED_DATA:-$HOME/DerivedData-workers}
+days=7
+dry_run=0
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --dry-run) dry_run=1 ;;
+    --days) days=${2:?--days needs a number}; shift ;;
+    *) echo "usage: $0 [--dry-run] [--days N]" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+[[ $days =~ ^[0-9]+$ ]] || { echo "--days must be a whole number" >&2; exit 2; }
+[[ -d $root ]] || { echo "nothing to do: $root does not exist"; exit 0; }
+
+count=0
+while IFS= read -r -d '' entry; do
+  if (( dry_run )); then
+    echo "would remove $entry"
+  else
+    rm -rf -- "$entry"
+    echo "removed $entry"
+  fi
+  count=$((count + 1))
+done < <(find "$root" -mindepth 1 -maxdepth 1 -mtime +"$days" -print0)
+
+if (( dry_run )); then verb=found; else verb=removed; fi
+echo "$count entries older than $days days $verb in $root"

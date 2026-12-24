@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- `ios` pack: workers build into `~/DerivedData-workers/<workspace-name>` (outside the repo) instead of a per-path DerivedData folder that was never reused, and clean up their folder and the simulators they created when the task ends. The convention is in the pack's `project-example.md` and the `device-validation` skill.
+- `ios` pack: `prune-derived-data` (`--dry-run`, `--days`, default 7) removes stale worker folders, with a weekly launchd plist. `install.sh --pack ios` installs both under `.agents/packs/ios/scripts/`; it never installs or loads the job, and `--update` carries them to existing installs.
+- Core: `finish-task` runs the project's `worker cleanup` (new key in the `project.md` template and the pack examples), with no stack words.
+
 ## 0.3.0
 
 Breaking: a behavior doc with a rule such as `R3a` that has no valid test now fails `trace`.

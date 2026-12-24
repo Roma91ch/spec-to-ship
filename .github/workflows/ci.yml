@@ -29,6 +29,7 @@ jobs:
         run: |
           tests/run
           tests/install-test
+          tests/prune-test
           tests/workflow-init-test
 
   links:

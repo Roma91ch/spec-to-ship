@@ -9,6 +9,7 @@ Stack knowledge for iOS apps built with SwiftUI. The core workflow ([../../workf
 | [tiers.md](tiers.md) | Validation tiers T0–T3 mapped to simulator and device tools |
 | [skill-map.md](skill-map.md) | Technology → skill, read by `skill-selection` |
 | [recommended-skills.md](recommended-skills.md) | Third-party skills: source, install command, when to use |
+| [scripts/prune-derived-data](scripts/prune-derived-data) | Weekly prune of stale worker build output, with a launchd plist; install notes in its header |
 | [reproduction.md](reproduction.md) | Steps for reproducing an iOS bug |
 
 Pack skills (owner-authored, generic; they live in `.agents/skills` so agents discover them):
