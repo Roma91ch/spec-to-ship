@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+prune=$here/../.agents/packs/ios/scripts/prune-derived-data
+plist=$here/../.agents/packs/ios/scripts/prune-derived-data.plist
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+passed=0
+failed=0
+
+ok() { passed=$((passed + 1)); echo "ok   $1"; }
+bad() { failed=$((failed + 1)); echo "FAIL $1${2:+: $2}"; }
+
+root=$work/workers
+other=$work/other
+
+fresh() {
+  rm -rf "$root" "$other"
+  mkdir -p "$root/old-a/sub" "$root/old-b" "$root/new" "$other"
+  touch "$root/old-a/sub/file" "$other/keep"
+  touch -t 202001010000 "$root/old-a" "$root/old-b"
+  touch -t 202001010000 "$root/old-a/sub" "$root/old-a/sub/file"
+}
+
+run() { WORKER_DERIVED_DATA=$root "$prune" "$@"; }
+
+fresh
+out=$(run --dry-run 2>&1); status=$?
+[ "$status" -eq 0 ] && [ -d "$root/old-a" ] && [ -d "$root/old-b" ] && ok "dry run removes nothing" || bad "dry run removes nothing" "$out"
+grep -q "would remove $root/old-a" <<<"$out" && grep -q "2 entries older than 7 days found" <<<"$out" && ok "dry run lists the stale entries" || bad "dry run lists the stale entries" "$out"
+grep -q "$root/new" <<<"$out" && bad "dry run skips a fresh entry" "$out" || ok "dry run skips a fresh entry"
+
+fresh
+out=$(run 2>&1); status=$?
+[ "$status" -eq 0 ] && [ ! -e "$root/old-a" ] && [ ! -e "$root/old-b" ] && ok "stale entries are removed" || bad "stale entries are removed" "$out"
+[ -d "$root/new" ] && [ -d "$root" ] && ok "a fresh entry and the root survive" || bad "a fresh entry and the root survive"
+[ -f "$other/keep" ] && ok "a folder outside the root is untouched" || bad "a folder outside the root is untouched"
+
+fresh
+mkdir -p "$root/old-a/Build/Products"
+touch "$root/old-a/Build/Products/fresh.o"
+touch -t 202001010000 "$root/old-a" "$root/old-a/Build" "$root/old-a/Build/Products"
+run >/dev/null 2>&1
+[ -d "$root/old-a" ] && [ -f "$root/old-a/Build/Products/fresh.o" ] && ok "an old directory with a fresh nested file is kept" || bad "an old directory with a fresh nested file is kept"
+[ ! -e "$root/old-b" ] && ok "an old directory with only old files is still removed" || bad "an old directory with only old files is still removed"
+
+fresh
+mkdir -p "$root/old-a/Build/Products"
+touch "$root/old-a/Build/Products/fresh.o"
+touch -t 202001010000 "$root/old-a" "$root/old-a/Build" "$root/old-a/Build/Products"
+out=$(run --dry-run 2>&1)
+grep -q "would remove $root/old-a" <<<"$out" && bad "dry run skips a directory with a fresh nested file" "$out" || ok "dry run skips a directory with a fresh nested file"
+
+fresh
+run --days 100000 >/dev/null 2>&1
+[ -d "$root/old-a" ] && [ -d "$root/old-b" ] && ok "--days raises the threshold" || bad "--days raises the threshold"
+
+fresh
+touch "$root/new" "$root/old-b"
+grep -q "found in" <<<"$(run --days 0 --dry-run 2>&1)" && ok "--days 0 is accepted" || bad "--days 0 is accepted"
+
+fresh
+out=$(run --days nope 2>&1); status=$?
+[ "$status" -eq 2 ] && [ -d "$root/old-a" ] && ok "a non-numeric --days fails and removes nothing" || bad "a non-numeric --days" "$out"
+
+fresh
+out=$(run --days 2>&1); status=$?
+[ "$status" -ne 0 ] && [ -d "$root/old-a" ] && ok "--days without a value fails and removes nothing" || bad "--days without a value" "$out"
+
+fresh
+out=$(run --bogus 2>&1); status=$?
+[ "$status" -eq 2 ] && grep -q usage <<<"$out" && ok "an unknown option prints usage" || bad "an unknown option" "$out"
+
+rm -rf "$root"
+out=$(run 2>&1); status=$?
+[ "$status" -eq 0 ] && grep -q "nothing to do" <<<"$out" && ok "a missing root is not an error" || bad "a missing root" "$out"
+
+if command -v plutil >/dev/null 2>&1; then
+  plutil -lint "$plist" >/dev/null 2>&1 && ok "plist is valid" || bad "plist is valid"
+fi
+grep -q "__SCRIPT__" "$plist" && ok "plist takes the script path from a placeholder" || bad "plist placeholder"
+
+echo
+echo "$passed passed, $failed failed"
+[ "$failed" -eq 0 ]

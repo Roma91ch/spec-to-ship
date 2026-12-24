@@ -10,6 +10,7 @@ review.command:   <review command with {effort} and {target}>
 review.bots:      <bot logins that review pull requests>
 review.retrigger: <on-request | auto; on-request when missing>
 worktree.root:    <folder for task worktrees, relative to the main checkout>
+worker cleanup:   <what a worker removes when its task ends, or none>
 stack pack:       <ios | name of a pack under .agents/packs | none>
 skill map:        <path to the pack's skill-map.md, or the table below>
 ```

@@ -78,6 +78,10 @@ check "installed before-merge check runs" bash -c 'cd "$1" && printf "## Before 
 check "ios + claude-code: environment template installed where the workflow points" test -f "$work/target/.agents/environment.example.md"
 check "installed workflow docs name no path that is missing from the install" bash -c 'cd "$1" && for p in $(grep -ohE "\.agents/(adapters/[a-z-]+/[a-z-]+\.md|environment\.example\.md)" .agents/workflow/*.md | sort -u); do test -f "$p" || exit 1; done' _ "$work/target"
 check "ios + claude-code: installed config lists the pack skills" grep -q "device-validation" "$work/target/.agents/workflow-check.installed"
+check "ios: prune script installed and executable" test -x "$work/target/.agents/packs/ios/scripts/prune-derived-data"
+check "ios: launchd plist installed" test -f "$work/target/.agents/packs/ios/scripts/prune-derived-data.plist"
+check "ios: lock records the prune script" grep -q "file .* .agents/packs/ios/scripts/prune-derived-data$" "$work/target/.agents/workflow.lock"
+check "ios: install loads no launchd job" test ! -e "$work/target/Library/LaunchAgents"
 
 fresh_target
 run --agent codex >/dev/null 2>&1
@@ -169,6 +173,21 @@ run --pack ios --pack demo --agent claude-code >/dev/null 2>&1
 check "two packs: both installed and workflow-check passes" target_check
 check "two packs: second pack skill linked" test -f "$work/target/.claude/skills/demo-skill/SKILL.md"
 check "two packs: lock lists both" grep -q "^packs demo,ios" "$work/target/.agents/workflow.lock"
+
+fresh_src
+fresh_target
+rm -rf "$work/src/.agents/packs/ios/scripts"
+run --pack ios >/dev/null 2>&1
+check "an install without the prune script has none" test ! -e "$work/target/.agents/packs/ios/scripts"
+fresh_src
+run --update >/dev/null 2>&1
+check "update adds the prune script to an existing ios install" test -x "$work/target/.agents/packs/ios/scripts/prune-derived-data"
+check "update adds the launchd plist to an existing ios install" test -f "$work/target/.agents/packs/ios/scripts/prune-derived-data.plist"
+check "update leaves workflow-check passing" target_check
+printf '# local edit\n' >> "$work/target/.agents/packs/ios/scripts/prune-derived-data"
+printf '# newer\n' >> "$work/src/.agents/packs/ios/scripts/prune-derived-data"
+run --update >/dev/null 2>&1
+check "an edited prune script is kept on update" grep -q "# local edit" "$work/target/.agents/packs/ios/scripts/prune-derived-data"
 
 echo
 echo "$passed passed, $failed failed"
