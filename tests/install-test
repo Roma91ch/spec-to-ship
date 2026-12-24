@@ -82,6 +82,9 @@ check "ios: prune script installed and executable" test -x "$work/target/.agents
 check "ios: launchd plist installed" test -f "$work/target/.agents/packs/ios/scripts/prune-derived-data.plist"
 check "ios: lock records the prune script" grep -q "file .* .agents/packs/ios/scripts/prune-derived-data$" "$work/target/.agents/workflow.lock"
 check "ios: install loads no launchd job" test ! -e "$work/target/Library/LaunchAgents"
+check "ios: rotate script installed next to the skill and executable" test -x "$work/target/.agents/skills/device-validation/duo-rotate.sh"
+check "ios: lock records the rotate script" grep -q "file .* .agents/skills/device-validation/duo-rotate.sh$" "$work/target/.agents/workflow.lock"
+check "ios: installed skill documents the rotate script" grep -q "duo-rotate.sh" "$work/target/.agents/skills/device-validation/SKILL.md"
 
 fresh_target
 run --agent codex >/dev/null 2>&1
@@ -188,6 +191,17 @@ printf '# local edit\n' >> "$work/target/.agents/packs/ios/scripts/prune-derived
 printf '# newer\n' >> "$work/src/.agents/packs/ios/scripts/prune-derived-data"
 run --update >/dev/null 2>&1
 check "an edited prune script is kept on update" grep -q "# local edit" "$work/target/.agents/packs/ios/scripts/prune-derived-data"
+
+fresh_src
+fresh_target
+run --pack ios >/dev/null 2>&1
+rm -f "$work/target/.agents/skills/device-validation/duo-rotate.sh"
+run --update >/dev/null 2>&1
+check "update restores a deleted rotate script, executable" test -x "$work/target/.agents/skills/device-validation/duo-rotate.sh"
+printf '# local edit\n' >> "$work/target/.agents/skills/device-validation/duo-rotate.sh"
+printf '# newer\n' >> "$work/src/.agents/packs/ios/skills/device-validation/duo-rotate.sh"
+run --update >/dev/null 2>&1
+check "an edited rotate script is kept on update" grep -q "# local edit" "$work/target/.agents/skills/device-validation/duo-rotate.sh"
 
 echo
 echo "$passed passed, $failed failed"

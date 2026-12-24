@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+script=$here/../.agents/packs/ios/skills/device-validation/duo-rotate.sh
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+passed=0
+failed=0
+
+ok() { passed=$((passed + 1)); echo "ok   $1"; }
+bad() { failed=$((failed + 1)); echo "FAIL $1${2:+: $2}"; }
+
+# fails NAME PATTERN ARGS...: exits 1 and prints PATTERN on stderr. PATH holds no rocketsim and
+# no simctl, so a run that got past validation would fail differently.
+fails() {
+  local name=$1 pattern=$2 out status
+  shift 2
+  out=$(PATH="$work/bin" "$script" "$@" 2>&1 >/dev/null)
+  status=$?
+  if [ "$status" -eq 1 ] && grep -q -- "$pattern" <<<"$out"; then ok "$name"; else bad "$name" "status $status: $out"; fi
+}
+
+mkdir "$work/bin"
+for tool in bash env cat; do ln -s "$(command -v "$tool")" "$work/bin/$tool"; done
+
+check_exec() { if [ -x "$script" ]; then ok "script is executable"; else bad "script is executable"; fi; }
+check_exec
+
+fails "no arguments print usage" "usage:"
+fails "device without orientation prints usage" "usage:" "some-udid"
+fails "unknown orientation is rejected" "bad orientation 'sideways'" "some-udid" sideways
+fails "orientation names are case sensitive" "bad orientation 'Portrait'" "some-udid" Portrait
+fails "unknown pose is rejected" "bad pose 'flat'" "some-udid" portrait flat
+fails "missing RocketSim CLI is reported" "rocketsim CLI not on PATH" "some-udid" portrait
+fails "missing RocketSim CLI is reported with a pose" "rocketsim CLI not on PATH" "some-udid" landscapeLeft book shot.png
+
+echo
+echo "$passed passed, $failed failed"
+[ "$failed" -eq 0 ]
