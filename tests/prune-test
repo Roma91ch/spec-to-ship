@@ -39,6 +39,21 @@ out=$(run 2>&1); status=$?
 [ -f "$other/keep" ] && ok "a folder outside the root is untouched" || bad "a folder outside the root is untouched"
 
 fresh
+mkdir -p "$root/old-a/Build/Products"
+touch "$root/old-a/Build/Products/fresh.o"
+touch -t 202001010000 "$root/old-a" "$root/old-a/Build" "$root/old-a/Build/Products"
+run >/dev/null 2>&1
+[ -d "$root/old-a" ] && [ -f "$root/old-a/Build/Products/fresh.o" ] && ok "an old directory with a fresh nested file is kept" || bad "an old directory with a fresh nested file is kept"
+[ ! -e "$root/old-b" ] && ok "an old directory with only old files is still removed" || bad "an old directory with only old files is still removed"
+
+fresh
+mkdir -p "$root/old-a/Build/Products"
+touch "$root/old-a/Build/Products/fresh.o"
+touch -t 202001010000 "$root/old-a" "$root/old-a/Build" "$root/old-a/Build/Products"
+out=$(run --dry-run 2>&1)
+grep -q "would remove $root/old-a" <<<"$out" && bad "dry run skips a directory with a fresh nested file" "$out" || ok "dry run skips a directory with a fresh nested file"
+
+fresh
 run --days 100000 >/dev/null 2>&1
 [ -d "$root/old-a" ] && [ -d "$root/old-b" ] && ok "--days raises the threshold" || bad "--days raises the threshold"
 

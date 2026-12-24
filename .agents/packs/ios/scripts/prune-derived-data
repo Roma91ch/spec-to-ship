@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Deletes entries in ~/DerivedData-workers (override: WORKER_DERIVED_DATA) not modified for N days
-# (default 7): the safety net for workers that crashed before cleaning up.
+# Deletes entries in ~/DerivedData-workers (override: WORKER_DERIVED_DATA) in which nothing, at any
+# depth, was modified for N days (default 7): the safety net for workers that crashed before cleaning up.
 # Never touches ~/Library/Developer/Xcode/DerivedData or any simulator.
 #
 # Usage: prune-derived-data [--dry-run] [--days N]
@@ -32,8 +32,17 @@ done
 [[ $days =~ ^[0-9]+$ ]] || { echo "--days must be a whole number" >&2; exit 2; }
 [[ -d $root ]] || { echo "nothing to do: $root does not exist"; exit 0; }
 
+# An entry is stale only when nothing inside it changed within the threshold: the entry's own mtime
+# does not move when files deeper down are rewritten.
+is_stale() {
+  local recent
+  recent=$(find "$1" -mtime -"$((days + 1))" -print -quit)
+  [[ -z $recent ]]
+}
+
 count=0
 while IFS= read -r -d '' entry; do
+  is_stale "$entry" || continue
   if (( dry_run )); then
     echo "would remove $entry"
   else
@@ -41,7 +50,7 @@ while IFS= read -r -d '' entry; do
     echo "removed $entry"
   fi
   count=$((count + 1))
-done < <(find "$root" -mindepth 1 -maxdepth 1 -mtime +"$days" -print0)
+done < <(find "$root" -mindepth 1 -maxdepth 1 -print0)
 
 if (( dry_run )); then verb=found; else verb=removed; fi
 echo "$count entries older than $days days $verb in $root"
