@@ -8,6 +8,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - `ios` pack: `prune-derived-data` (`--dry-run`, `--days`, default 7) removes stale worker folders, with a weekly launchd plist. `install.sh --pack ios` installs both under `.agents/packs/ios/scripts/`; it never installs or loads the job, and `--update` carries them to existing installs.
 - Core: `finish-task` runs the project's `worker cleanup` (new key in the `project.md` template and the pack examples), with no stack words.
 - `ios` pack: `duo-rotate.sh` rotates a booted simulator and sets the iPhone Duo fold pose headlessly, verifying the result. It sits next to the `device-validation` skill (installed as `.agents/skills/device-validation/duo-rotate.sh`, lock-tracked, executable), and the skill documents its usage, failure modes and the requirement that the RocketSim CLI is on PATH.
+- Fix: `ios` pack `prune-derived-data` kept an entry a day longer than `--days N` (7.5 days idle survived the default 7); it now removes an entry once nothing inside changed for N full days. `--days 0` is rejected with an error (it would delete active builds); `--days` takes 1 or more.
 
 ## 0.3.0
 
