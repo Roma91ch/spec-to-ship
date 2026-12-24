@@ -56,7 +56,7 @@ out=$(run --days 2>&1); status=$?
 
 fresh
 out=$(run --bogus 2>&1); status=$?
-[ "$status" -eq 2 ] && echo "$out" | grep -q usage && ok "an unknown option prints usage" || bad "an unknown option" "$out"
+[ "$status" -eq 2 ] && grep -q usage <<<"$out" && ok "an unknown option prints usage" || bad "an unknown option" "$out"
 
 rm -rf "$root"
 out=$(run 2>&1); status=$?
