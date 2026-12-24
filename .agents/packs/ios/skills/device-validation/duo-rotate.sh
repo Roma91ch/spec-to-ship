@@ -42,10 +42,14 @@ expect_shape() { # $1 orientation
   else [ $tall_is_portrait = 1 ] && echo wide || echo tall; fi
 }
 
-# rocketsim's own wait_timeout is a false negative on the Duo (it rotates anyway), so its exit code is ignored and the canvas is checked instead.
+# rocketsim's own wait_timeout is a false negative on the Duo (it rotates anyway), so only that failure on a Duo is tolerated and the canvas is checked instead. Any other failure aborts.
 rotate_to() { # $1 orientation
-  local out want got
+  local out want got status
   out=$(rocketsim interact rotate --orientation "$1" --udid "$udid" 2>&1)
+  status=$?
+  if [ $status -ne 0 ] && { [ "$kind" != duo ] || [[ "$out" != *wait_timeout* ]]; }; then
+    die "rocketsim interact rotate $1 failed (exit $status): $(echo "$out" | head -1 | cut -c1-160)"
+  fi
   echo "$out" | head -1 | cut -c1-160
   got=$(sed -n 's/.*orientation=\([A-Za-z]*\).*/\1/p' <<<"$out" | head -1)
   [ -z "$got" ] || [ "$got" = "$1" ] || die "asked for $1 but the simulator reports $got"
