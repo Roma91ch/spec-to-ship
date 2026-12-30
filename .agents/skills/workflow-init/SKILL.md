@@ -15,6 +15,7 @@ Take a repository from "just installed" to "ready for `spec` and `pick-next`". I
    - the stack: an installed pack, or none;
    - the checks: build, test command, format command, minimum runtime; start from the pack's `project-example.md` when a pack is installed;
    - the review command and the review bots, if any, and whether the agent may re-trigger them on its own (`review.retrigger`: `on-request`, the default, or `auto`);
+   - the task-size keys: the most code files a size S ticket touches (`size.s.max-files`, default 6) and the project's escalators (`size.escalators`, default none);
    - the docs layout: behavior docs folder (default `docs`), ADR folder (default `docs/adr`), glossary path (default `GLOSSARY.md`).
    The step is done when every key has an answer or an explicit "none".
 3. **Write the project configuration.** Fill the placeholders in `.agents/project.md` with the answers. Show the resulting diff and apply it after the user agrees. A value the user already set stays as it is; propose a change and wait for the answer.

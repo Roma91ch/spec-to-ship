@@ -21,7 +21,7 @@ Prioritize defects that affect correctness, data integrity, crashes, concurrency
 
 For each finding provide severity, precise location, user or system impact, and a concrete correction. Do not claim a problem without evidence from the diff or reproducible behavior.
 
-Check the body's `Rules changed:` line against the diff. Flag code that changes behavior while the behavior doc's rows did not change, a `No behavior change` claim that the diff contradicts, and a decision taken during implementation that the doc and decision log do not record. Check the `Red before green` section: every test the diff adds or changes for a rule has a line with the failure seen, or `existing: <reason>`; flag a missing line and an `existing` reason the diff contradicts.
+Check the body's `Rules changed:` line against the diff. Flag code that changes behavior while the behavior doc's rows (for S, the doc its body names) did not change, a `No behavior change` claim that the diff contradicts, and a decision taken during implementation that the doc and decision log do not record. Check the `Red before green` section: every test the diff adds or changes for a rule has a line with the failure seen, or `existing: <reason>`; flag a missing line and an `existing` reason the diff contradicts. An S issue has no such section (Task size in the workflow); check instead that its body names the behavior doc it changed or states `No behavior change`, and that no escalator in the diff calls for M.
 
 If UI behavior changed, inspect visual and accessibility evidence. Treat screenshots as proof of end state, not haptics, responsiveness, or animation feel.
 

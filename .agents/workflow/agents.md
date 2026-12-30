@@ -17,7 +17,7 @@ secondary: codex
 
 ## Routing
 
-When unsure, `primary` executes. The label `agent:secondary` marks an issue or plan step executed by `secondary`. The `pick-next` plan tags each step `[primary]` or `[secondary]` with a one-line reason; `ship-issue` picks each issue's executor the same way. `primary` reviews every `secondary`-executed diff (`review-pr`, checks run, report against the diff) before the pull request is marked ready. A step that needs a skill the executor lacks goes to the other agent, or the spec inlines the rules. If an agent's sandbox is denied, do not bypass it; hand the step to the other agent.
+When unsure, `primary` executes. An issue of size S runs on `primary` inline, and one of size M gets a `secondary` worker only when the change is large or parallelizable (Task size in [agent-workflow.md](agent-workflow.md)). The label `agent:secondary` marks an issue or plan step executed by `secondary`, and overrides both. The `pick-next` plan tags each step `[primary]` or `[secondary]` with a one-line reason; `ship-issue` picks each issue's executor the same way. `primary` reviews every `secondary`-executed diff (`review-pr`, checks run, report against the diff) before the pull request is marked ready. A step that needs a skill the executor lacks goes to the other agent, or the spec inlines the rules. If an agent's sandbox is denied, do not bypass it; hand the step to the other agent.
 
 ## claude
 

@@ -66,7 +66,7 @@ If nothing is ready, recommend the smallest concrete action that would unblock t
 **Resume:** when the issue is already claimed by this run (same assignee, `In progress`, branch and worktree exist, authority unchanged), skip steps 1 to 3, read the latest plan comment, and continue from it; replan only when the issue changed since that plan.
 
 1. Re-read the issue and check availability (Claim protocol in the workflow, step 1). When it is not available or its signals disagree, stop and re-rank. Never steal stale-looking work or overwrite an assignee.
-2. Run the cost and scope check (Proportionate spend in the workflow) on the issue, read-only. When it flags anything, present the proposed cut or split and wait for the user's choice before claiming; in Delegated mode, stop.
+2. Read the issue's `Size:` line and run the cost and scope check (Proportionate spend in the workflow) on the issue, read-only. When it flags anything, present the proposed cut, split or size and wait for the user's choice before claiming. In Delegated mode, stop, except for a size flag alone: use M when the size is missing, raise an S with an escalator to M, report it, and go on.
 3. Claim (Claim protocol in the workflow): assign, set `In progress`, create the branch and worktree through the orchestration method (`orchestration.md`, Worktree), add the issue note, and read back the owner and status.
 4. Load the issue's required skills; when it lists none, choose them with `skill-selection`. If one is unavailable, say so before changing code; in Delegated mode, stop.
 5. Judge readiness:
@@ -77,6 +77,6 @@ If nothing is ready, recommend the smallest concrete action that would unblock t
 
 Do not change product code before the plan is approved (Interactive) or confirmed to conform to the grant (Delegated).
 
-The plan names the resolved base branch and lists the rule IDs the change delivers and the test or manual evidence for each. It tags each step `[primary]` or `[secondary]` with a one-line reason, per the routing rule in `agents.md` (next to the workflow doc). It also names the lowest validation tier that covers the change's risk, with a one-line reason (Validation budget in the workflow); the user approves it with the plan.
+The plan names the size and the resolved base branch, and lists the rule IDs the change delivers and the test or manual evidence for each (for S without rule rows: each acceptance criterion and its evidence). It tags each step `[primary]` or `[secondary]` with a one-line reason, per the size's executor (Task size in the workflow) and the routing rule in `agents.md` (next to the workflow doc). It also names the lowest validation tier that covers the change's risk, with a one-line reason (Validation budget in the workflow); the user approves it with the plan.
 
-After approval, implementation may be delegated to a worker in the task worktree (`orchestration.md`, Delegating to a worker).
+After approval, implementation may be delegated to a worker in the task worktree (`orchestration.md`, Delegating to a worker), as the size's executor allows: an S issue stays inline unless it has `agent:secondary`.
