@@ -56,7 +56,7 @@ Run in this order, the order CI runs them (`.github/workflows/ci.yml`). Each com
 - No GitHub Project: the `status:*` labels carry the lifecycle (`.agents/skills/workflow-init/scripts/status-labels --list`). Right after a label is created, `--list` can report it missing for a minute while GitHub's label search catches up.
 - Branches: `<type>/<issue-number>-<slug>`.
 - The review bot's login is `chatgpt-codex-connector[bot]`; `gh pr view` shows it as `chatgpt-codex-connector`, so match both.
-- The review bot can stay silent when its usage limit is reached; then run the one inline review.
+- At its usage limit the review bot posts a usage-limit comment and a review summary whose state reads `"status":"failed"` for the head SHA. That is not a review: stop waiting and run the one inline review.
 
 ## Gotchas
 
