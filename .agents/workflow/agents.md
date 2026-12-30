@@ -29,7 +29,7 @@ subagent: general-purpose
 review subagent: none; reviews with /code-review and review-pr
 strengths: reasoning, planning, architecture, final review
 reviewed by: codex
-shell notes: a foreground `sleep` is blocked, so poll with an `until` loop and a timeout; in zsh write `${var}` when text follows the variable
+shell notes: a foreground `sleep` is blocked, so poll with an `until` loop and a timeout of at most 5 minutes, then check and report; in zsh write `${var}` when text follows the variable
 ```
 
 ## codex
