@@ -14,3 +14,12 @@ Pick a **validation tier** from who sees the UI and how risky its layout is. Nam
 Signals in the diff: `#if DEBUG`, debug-only screens or an internal-tools section mean internal-only (T1 at most). `GeometryReader`, `LazyVGrid`, `NavigationSplitView`, fixed frames or a pinned bar mean T3.
 
 A physical device is for haptics, camera, on-device models, hitches, cloud sync and real purchases. A runtime older than the newest simulator is for new API, persistence predicates, or a bug reported on that version.
+
+## Blocking tools
+
+A review or a worker never calls these: they drive the Xcode app and can block with no timeout.
+
+- The Xcode MCP tools (`BuildProject`, `RunAllTests`, `RunSomeTests`, `RunProject`, `RenderPreview`, `RunCodeSnippet` and the rest of that server).
+- Scripted Xcode UI (AppleScript or computer-use clicks on Xcode).
+
+Build and test with `xcodebuild`, as `build` and `test command` in the project's `.agents/project.md` give it (shape in [project-example.md](project-example.md)).
