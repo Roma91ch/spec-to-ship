@@ -47,6 +47,7 @@ check "core only: installs and workflow-check passes" target_check
 check "core only: no pack folder" test ! -d "$work/target/.agents/packs"
 check "core only: lock has the core files" grep -q "file .* .agents/skills/spec/SKILL.md" "$work/target/.agents/workflow.lock"
 check "core only: project config created" test -f "$work/target/.agents/project.md"
+check "core only: project config is the template, not the source repository's own" cmp -s "$work/src/templates/project.md" "$work/target/.agents/project.md"
 check "core only: local environment is ignored" grep -qx ".agents/environment.local.md" "$work/target/.gitignore"
 
 fresh_target
