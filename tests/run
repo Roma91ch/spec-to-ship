@@ -32,7 +32,7 @@ expect_fail() {
   if out=$(WORKFLOW_CHECK_ROOT="$work/tree" "$check" 2>&1); then
     failed=$((failed + 1))
     echo "FAIL $name: expected failure, got pass"
-  elif printf '%s\n' "$out" | grep -qE "$pattern"; then
+  elif grep -qE "$pattern" <<< "$out"; then
     passed=$((passed + 1))
     echo "ok   $name"
   else
@@ -50,7 +50,7 @@ expect_privacy() {
   if [ "$want" = pass ] && [ "$status" -eq 0 ]; then
     passed=$((passed + 1))
     echo "ok   $name"
-  elif [ "$want" = fail ] && [ "$status" -ne 0 ] && printf '%s\n' "$out" | grep -qE "$pattern"; then
+  elif [ "$want" = fail ] && [ "$status" -ne 0 ] && grep -qE "$pattern" <<< "$out"; then
     passed=$((passed + 1))
     echo "ok   $name"
   else
@@ -147,7 +147,7 @@ expect_trace_fail() {
   if out=$(WORKFLOW_CHECK_ROOT="$work/tree" "$check" trace doc.md "$@" 2>&1); then
     failed=$((failed + 1))
     echo "FAIL $name: expected failure, got pass"
-  elif printf '%s\n' "$out" | grep -qE "$pattern"; then
+  elif grep -qE "$pattern" <<< "$out"; then
     passed=$((passed + 1))
     echo "ok   $name"
   else
