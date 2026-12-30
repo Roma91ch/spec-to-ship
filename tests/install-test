@@ -52,19 +52,19 @@ check "core only: local environment is ignored" grep -qx ".agents/environment.lo
 
 fresh_target
 out=$(run --pack nope 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q "available packs: ios" && tree_empty && ok "unknown pack fails with the list and writes nothing" || bad "unknown pack" "$out"
+[ "$status" -eq 1 ] && grep -q "available packs: ios" <<< "$out" && tree_empty && ok "unknown pack fails with the list and writes nothing" || bad "unknown pack" "$out"
 
 fresh_target
 out=$(run --agent nope 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q "available agents" && tree_empty && ok "unknown agent fails and writes nothing" || bad "unknown agent" "$out"
+[ "$status" -eq 1 ] && grep -q "available agents" <<< "$out" && tree_empty && ok "unknown agent fails and writes nothing" || bad "unknown agent" "$out"
 
 rm -rf "$work/plain"; mkdir "$work/plain"
 out=$("$work/src/install.sh" --target "$work/plain" 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q "not a git repository" && [ -z "$(ls -A "$work/plain")" ] && ok "not a git repository fails and writes nothing" || bad "not a git repository" "$out"
+[ "$status" -eq 1 ] && grep -q "not a git repository" <<< "$out" && [ -z "$(ls -A "$work/plain")" ] && ok "not a git repository fails and writes nothing" || bad "not a git repository" "$out"
 
 fresh_target
 out=$(INSTALL_GH_BIN=gh-not-installed run 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q "gh" && tree_empty && ok "missing gh fails and writes nothing" || bad "missing gh" "$out"
+[ "$status" -eq 1 ] && grep -q "gh" <<< "$out" && tree_empty && ok "missing gh fails and writes nothing" || bad "missing gh" "$out"
 
 fresh_target
 run --pack ios --agent claude-code >/dev/null 2>&1
@@ -98,7 +98,7 @@ fresh_target
 run --pack ios --agent claude-code >/dev/null 2>&1
 before=$(lock_sum)
 out=$(run --pack ios --agent claude-code 2>&1); status=$?
-[ "$status" -eq 0 ] && [ "$before" = "$(lock_sum)" ] && ! echo "$out" | grep -qE "^(create|update|overwrite|restore):" && ok "reinstall is idempotent" || bad "reinstall" "$out"
+[ "$status" -eq 0 ] && [ "$before" = "$(lock_sum)" ] && ! grep -qE "^(create|update|overwrite|restore):" <<< "$out" && ok "reinstall is idempotent" || bad "reinstall" "$out"
 
 fresh_target
 run >/dev/null 2>&1
@@ -131,7 +131,7 @@ echo "# local edit" >> "$work/target/.agents/skills/spec/SKILL.md"
 echo "# second shipped line" >> "$work/src/.agents/skills/spec/SKILL.md"
 cp "$work/target/.agents/skills/spec/SKILL.md" "$work/edited"
 out=$(run --update 2>&1); status=$?
-[ "$status" -eq 2 ] && echo "$out" | grep -q "second shipped line" && cmp -s "$work/edited" "$work/target/.agents/skills/spec/SKILL.md" && ok "update skips a locally edited file and shows the diff" || bad "update edited" "$out"
+[ "$status" -eq 2 ] && grep -q "second shipped line" <<< "$out" && cmp -s "$work/edited" "$work/target/.agents/skills/spec/SKILL.md" && ok "update skips a locally edited file and shows the diff" || bad "update edited" "$out"
 check "skipped file keeps its old lock hash" grep -q "file .* .agents/skills/spec/SKILL.md" "$work/target/.agents/workflow.lock"
 out=$(run --update --force 2>&1); status=$?
 [ "$status" -eq 0 ] && grep -q "second shipped line" "$work/target/.agents/skills/spec/SKILL.md" && ! grep -q "local edit" "$work/target/.agents/skills/spec/SKILL.md" && ok "update --force overwrites the edit" || bad "update force" "$out"
@@ -144,13 +144,13 @@ fresh_target
 mkdir -p "$work/target/.agents/skills/spec"
 echo "mine" > "$work/target/.agents/skills/spec/SKILL.md"
 out=$(run 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q ".agents/skills/spec/SKILL.md" && [ "$(cat "$work/target/.agents/skills/spec/SKILL.md")" = mine ] && [ ! -e "$work/target/.agents/workflow.lock" ] && ok "unmanaged file in the way aborts before any write" || bad "unmanaged conflict" "$out"
+[ "$status" -eq 1 ] && grep -q ".agents/skills/spec/SKILL.md" <<< "$out" && [ "$(cat "$work/target/.agents/skills/spec/SKILL.md")" = mine ] && [ ! -e "$work/target/.agents/workflow.lock" ] && ok "unmanaged file in the way aborts before any write" || bad "unmanaged conflict" "$out"
 out=$(run --force 2>&1); status=$?
 [ "$status" -eq 0 ] && ! grep -qx mine "$work/target/.agents/skills/spec/SKILL.md" && ok "--force replaces the unmanaged file" || bad "force install" "$out"
 
 fresh_target
 out=$(INSTALL_FAIL_AFTER=30 run --pack ios --agent claude-code 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q "rolled back" && tree_empty && ok "a failure mid-install rolls everything back" || bad "rollback" "$out"
+[ "$status" -eq 1 ] && grep -q "rolled back" <<< "$out" && tree_empty && ok "a failure mid-install rolls everything back" || bad "rollback" "$out"
 
 fresh_target
 run >/dev/null 2>&1

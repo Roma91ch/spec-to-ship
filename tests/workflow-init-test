@@ -45,19 +45,19 @@ sl() { (cd "$work/target" && "$skill/scripts/status-labels" "$@"); }
 [ -x "$skill/scripts/health-check" ] && [ -f "$work/target/.agents/templates/glossary.md" ] && [ -f "$work/target/.agents/templates/adr-template.md" ] && ok "install ships the skill, its scripts and the templates" || bad "install ships the skill"
 
 out=$(hc 2>&1); status=$?
-[ "$status" -eq 0 ] && echo "$out" | grep -q "^ok version: .*packs: ios, agents: claude-code" && echo "$out" | grep -q "^ok sub-issues" && echo "$out" | grep -q "^ok dependencies" && echo "$out" | grep -q "^ok workflow-check" && ok "health check reports version, auth, both APIs and workflow-check" || bad "health check" "$out"
+[ "$status" -eq 0 ] && grep -q "^ok version: .*packs: ios, agents: claude-code" <<< "$out" && grep -q "^ok sub-issues" <<< "$out" && grep -q "^ok dependencies" <<< "$out" && grep -q "^ok workflow-check" <<< "$out" && ok "health check reports version, auth, both APIs and workflow-check" || bad "health check" "$out"
 
 out=$(STUB_AUTH=0 hc 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q "^fail gh-auth" && ok "health check fails without gh authentication" || bad "health check auth" "$out"
+[ "$status" -eq 1 ] && grep -q "^fail gh-auth" <<< "$out" && ok "health check fails without gh authentication" || bad "health check auth" "$out"
 
 out=$(STUB_NO_SUBISSUES=1 hc 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q "^fail sub-issues" && ok "health check fails when the sub-issue API is missing" || bad "health check sub-issues" "$out"
+[ "$status" -eq 1 ] && grep -q "^fail sub-issues" <<< "$out" && ok "health check fails when the sub-issue API is missing" || bad "health check sub-issues" "$out"
 
 out=$(STUB_NO_ISSUES=1 hc 2>&1); status=$?
-[ "$status" -eq 0 ] && echo "$out" | grep -q "^warn sub-issues: unverified" && ok "health check warns when there is no issue to probe" || bad "health check no issues" "$out"
+[ "$status" -eq 0 ] && grep -q "^warn sub-issues: unverified" <<< "$out" && ok "health check warns when there is no issue to probe" || bad "health check no issues" "$out"
 
 out=$(STUB_ISSUE_FAIL=1 hc 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q "^fail issues" && ! echo "$out" | grep -q "no issues yet" && ok "a failed issue query is not reported as an empty repository" || bad "issue query failure" "$out"
+[ "$status" -eq 1 ] && grep -q "^fail issues" <<< "$out" && ! grep -q "no issues yet" <<< "$out" && ok "a failed issue query is not reported as an empty repository" || bad "issue query failure" "$out"
 
 out=$(hc --repo 2>&1 </dev/null); status=$?
 [ "$status" -eq 2 ] && ok "health check rejects a trailing --repo" || bad "health check trailing --repo" "$out"
@@ -66,12 +66,12 @@ out=$(sl --list --repo 2>&1 </dev/null); status=$?
 
 mv "$work/target/.agents/workflow.lock" "$work/lock.bak"
 out=$(hc 2>&1); status=$?
-[ "$status" -eq 1 ] && echo "$out" | grep -q "^fail version" && ok "health check fails without a lock" || bad "health check lock" "$out"
+[ "$status" -eq 1 ] && grep -q "^fail version" <<< "$out" && ok "health check fails without a lock" || bad "health check lock" "$out"
 mv "$work/lock.bak" "$work/target/.agents/workflow.lock"
 
 printf 'status:ready\nbug\n' > "$STUB_LABELS"; : > "$STUB_CREATED"
 out=$(sl --list 2>&1); status=$?
-[ "$status" -eq 0 ] && echo "$out" | grep -q "^exists  status:ready" && echo "$out" | grep -q "^missing status:done" && [ ! -s "$STUB_CREATED" ] && ok "labels --list shows missing labels and writes nothing" || bad "labels list" "$out"
+[ "$status" -eq 0 ] && grep -q "^exists  status:ready" <<< "$out" && grep -q "^missing status:done" <<< "$out" && [ ! -s "$STUB_CREATED" ] && ok "labels --list shows missing labels and writes nothing" || bad "labels list" "$out"
 
 out=$(sl --create 2>&1); status=$?
 [ "$status" -eq 2 ] && [ ! -s "$STUB_CREATED" ] && ok "labels --create refuses without --yes" || bad "labels create no yes" "$out"

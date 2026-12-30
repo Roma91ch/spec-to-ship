@@ -57,7 +57,3 @@ Run in this order, the order CI runs them (`.github/workflows/ci.yml`). Each com
 - Branches: `<type>/<issue-number>-<slug>`.
 - The review bot's login is `chatgpt-codex-connector[bot]`; `gh pr view` shows it as `chatgpt-codex-connector`, so match both.
 - At its usage limit the review bot posts a usage-limit comment and a review summary whose state reads `"status":"failed"` for the head SHA. That is not a review: stop waiting and run the one inline review.
-
-## Gotchas
-
-- shellcheck 0.12 adds SC2337 (`grep -q` in a pipe under `pipefail`) and warns on the test scripts; the older shellcheck on CI's Ubuntu runner does not. A local SC2337 finding alone is not a failed check.
