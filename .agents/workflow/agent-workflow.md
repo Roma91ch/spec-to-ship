@@ -83,6 +83,25 @@ The spec lives in the umbrella body until `ship-issue` creates the feature branc
 
 Every ticket, review and validation pass costs agent time in proportion to its scope. Spend stays proportionate to the outcome and the risk, never to how thorough a step could be.
 
+### Task size
+
+`spec` decides each ticket's size once and records it in the ticket as `Size: S | M | L — <one-line reason>`; the user can override it at the gate. Every later skill runs that size's budget:
+
+| | S | M | L |
+| --- | --- | --- | --- |
+| When | One outcome in one area, at most `size.s.max-files` code files (about 6 when the key is missing), no escalator | Several screens or new logic | Slices that depend on each other: the umbrella, whose children each carry their own size |
+| Spec | One grilling round, at most 5 acceptance criteria, no rule table: a paragraph in the area's behavior doc, or a short new doc without a table when the area has none | Rule table, at most 8 acceptance criteria | As M |
+| Executor | The primary agent inline, no worker, unless the issue has `agent:secondary` | Routing rule in [agents.md](agents.md); a worker only for a large or parallelizable change | Routing rule |
+| Tests | Written with the change; targeted suites while iterating; the full test command once, after merging the target and before push, again only when a later fix or merge changes the code. No red-before-green record. `trace` only on the rule IDs it changes or, for an S child, delivers; none for a single S issue that alters no existing row | Red before green and `trace` | As M |
+| Review | Bots only; one inline review at low effort when no bot is configured or a bot stays silent | `review-fix-loop` at medium, 1 round and its fix check, in the foreground | `review-fix-loop` at high, up to 3 rounds |
+| Delivery | A criterion-to-evidence checklist in the pull-request body, no separate `verify-delivery` | `verify-delivery` | As M |
+
+An S child of an umbrella still cites the umbrella rule IDs it delivers and fills their Test cells; only the red-before-green record is dropped. Every size keeps the hard rules: docs and tests travel with a behavior change, the project checks run, the validation tier follows the Validation budget, and every criterion without observed evidence becomes a `Before merge` box.
+
+**Escalators** make a ticket at least M; an L stays L. Core escalators: a data schema change, payments, new data collection or a privacy change, a security boundary. The stack pack (`.agents/packs/<stack>/escalators.md`) and `size.escalators` in `.agents/project.md` add their own. An escalator found in the plan or the diff after S work began switches the ticket to M, which catches up: rule rows for the behavior it changes, the pull-request body's `Rules changed:` and `Red before green` lines, `review-fix-loop`, and `verify-delivery`, which recovers the red-before-green record from the merge base. Every report that changes a size names the escalator.
+
+**Missing size.** A ticket without a `Size:` line gets one proposed in the cost and scope check in an interactive run; a delegated run uses M and reports that the size was missing.
+
 ### Cost and scope check
 
 `spec` runs it on a draft before the gate; `triage-issue` and `pick-next` run it on an existing ticket or plan before claiming work. Each flag ends in a proposed cut or split that the user accepts or overrides:
@@ -95,6 +114,7 @@ Every ticket, review and validation pass costs agent time in proportion to its s
 | An umbrella whose children could each reach the default branch alone | Independent tickets to the default branch |
 | A child that only verifies or reports | Fold into `verify-delivery` at Finish |
 | A requirement no stated outcome needs | Drop it, or move it to Out of scope |
+| No `Size:` line, or a size its reason or an escalator contradicts | Propose a size (Task size) |
 
 A clean check is reported as one line. Work proceeds on the cut the user approved.
 
@@ -102,14 +122,14 @@ A clean check is reported as one line. Work proceeds on the cut the user approve
 
 Severity, mapped from each reviewer's own labels: **P0** data loss, crash or security; **P1** a wrong result on a main path; **P2** an edge case or a degraded secondary path.
 
-- A child or a single issue runs `review-fix-loop` once, after the project checks and before its pull request opens; an umbrella's final pull request reviews only the change since the children's last reviewed commits (below).
+- A child or a single issue gets its size's review (Task size) once: M and L after the project checks and before the pull request opens, S from the bots on the open pull request; an umbrella's final pull request reviews only the change since the children's last reviewed commits (below). An S child's last reviewed commit is the last one its bots or its inline review saw.
 - A pull request gets its initial bot review. An agent re-triggers a bot only as `review.retrigger` in `.agents/project.md` allows: `on-request` (the default, also when the key is missing) only when the user's current message asks for another review; `auto` at most 2 times after the initial review. The user may always ask for more.
 - On an umbrella's final pull request, the agent's own review covers only the change since the children's last reviewed commits, and bot findings on code a child pull request already reviewed are treated as P2.
 - On a final pull request, P0 and P1 findings are fixed; a P2 finding is fixed when the fix is a few lines, and otherwise goes into one follow-up issue that the reply in the review thread links.
 
 ### Validation budget
 
-- The plan names the lowest validation tier that covers the change's risk, with its reason. T0 runs nothing beyond automated checks.
+- The plan names the lowest validation tier that covers the change's risk, with its reason, at every size (Task size). T0 runs nothing beyond automated checks.
 - Children of an umbrella get no runtime validation of their own; the integrated branch gets one pass at Finish.
 - Expensive targets (real hardware, accessibility settings, extra orientations or screen sizes) each need a stated reason: hardware behavior, a new or changed layout, or a bug reported on that target.
 - Validation tiers, lowest first:
@@ -125,11 +145,11 @@ Severity, mapped from each reviewer's own labels: **P0** data loss, crash or sec
 
 ## Rule IDs and traceability
 
-A spec numbers its requirements `R1…`; an ID is never reused or renumbered, and a rule added between two others takes a letter suffix (`R3a`). Each child's acceptance criteria cite the IDs they deliver, and the behavior doc's rule table (ID, Rule, Test; shaped like [behavior-doc-template.md](behavior-doc-template.md)) maps each rule to a test name or `manual: <evidence>`. Every pull request fills the Test cell of the rows it delivers. A test is named `name`, `Suite.name`, or `.name` after a `Suite.name` in the same cell. `workflow-check trace <doc> [rule IDs]` (all rules when none are given) fails each rule whose test is not declared in the configured test folders and each rule whose manual evidence is empty, a placeholder or under three words (patterns in `.agents/workflow-check.conf`); `verify-delivery` marks such a rule `Fail`.
+A spec numbers its requirements `R1…`; an ID is never reused or renumbered, and a rule added between two others takes a letter suffix (`R3a`). Each child's acceptance criteria cite the IDs they deliver, and the behavior doc's rule table (ID, Rule, Test; shaped like [behavior-doc-template.md](behavior-doc-template.md)) maps each rule to a test name or `manual: <evidence>`. Every pull request fills the Test cell of the rows it delivers; an S ticket has rows only when it changes an existing one (Task size). A test is named `name`, `Suite.name`, or `.name` after a `Suite.name` in the same cell. `workflow-check trace <doc> [rule IDs]` (all rules when none are given) fails each rule whose test is not declared in the configured test folders and each rule whose manual evidence is empty, a placeholder or under three words (patterns in `.agents/workflow-check.conf`); `verify-delivery` marks such a rule `Fail`.
 
-**Legacy behavior docs.** A behavior doc written before rule tables has none, and `trace` reports it as having no rule rows. It is converted on touch: a pull request that changes the behavior such a doc describes adds a rule table for the rules it changes, in the template's shape, and leaves the rest of the prose until a later change reaches it. A doc with several rule tables or extra columns is brought to one ID / Rule / Test table the same way.
+**Legacy behavior docs.** A behavior doc written before rule tables has none, and `trace` reports it as having no rule rows. It is converted on touch: a pull request above size S that changes the behavior such a doc describes adds a rule table for the rules it changes, in the template's shape, and leaves the rest of the prose until a later change reaches it. A doc with several rule tables or extra columns is brought to one ID / Rule / Test table the same way.
 
-**Red before green.** A test that a pull request adds or changes to deliver a rule must go red without the change. The executor writes it before the code, runs it, and sees it fail for the expected reason: a failed assertion, or the symbol the change introduces is missing. The pull-request body records it under a `Red before green` heading, one line per rule: ID, test, the failure seen. A test that pins behavior the base already has (a refactor, a characterization test) is recorded as `existing: <reason>` instead. `verify-delivery` marks a delivered rule without a record `Unverified`; it may recover the record by running the test in a scratch worktree of the merge base with only the pull request's test-file changes applied, and a test that passes there without an `existing` reason is `Fail`.
+**Red before green.** A test that a pull request adds or changes to deliver a rule must go red without the change. The executor writes it before the code, runs it, and sees it fail for the expected reason: a failed assertion, or the symbol the change introduces is missing. The pull-request body records it under a `Red before green` heading, one line per rule: ID, test, the failure seen. A test that pins behavior the base already has (a refactor, a characterization test) is recorded as `existing: <reason>` instead. An S ticket writes its tests with the change and keeps no record (Task size). `verify-delivery` marks a delivered rule without a record `Unverified`; it may recover the record by running the test in a scratch worktree of the merge base with only the pull request's test-file changes applied, and a test that passes there without an `existing` reason is `Fail`.
 
 ## Plan persistence
 
@@ -137,7 +157,7 @@ The approved plan lives in an issue comment that starts with `<!-- plan v<N> -->
 
 ## Spec drift and amendments
 
-A behavior doc carries `status: draft | approved | implemented` and the umbrella (or issue) number in its frontmatter: `ship-issue` sets `approved` on the first commit and `implemented` at finish. Every pull request body states `Rules changed: R…` or `No behavior change`; `review-pr` and `verify-delivery` flag behavior-changing code whose doc rows did not change.
+A behavior doc carries `status: draft | approved | implemented` and the umbrella (or issue) number in its frontmatter: `ship-issue` sets `approved` on the first commit and `implemented` at finish. Every pull request body states `Rules changed: R…` or `No behavior change`, and an S ticket without rule rows names the behavior doc it changed instead, or states `No behavior change`; `review-pr` and `verify-delivery` flag behavior-changing code whose doc rows (for S, whose named doc) did not change.
 
 A decision taken during implementation is a spec amendment: the behavior doc, its decision log and the affected acceptance criteria change in the same pull request. A scope change is not an amendment; it stops for the user in every mode.
 

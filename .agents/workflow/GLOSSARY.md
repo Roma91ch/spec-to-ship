@@ -28,5 +28,12 @@ A decision taken during implementation, recorded in the behavior doc, its decisi
 **Workflow lock**:
 The file an install writes: workflow version, source commit and the hash of every core file, so an update can tell a local edit from upstream.
 
+**Task size**:
+S, M or L, decided once by `spec` and recorded in the ticket's `Size:` line; it sets the spec, executor, test, review and delivery budget of every later step.
+_Avoid_: t-shirt size, estimate
+
+**Escalator**:
+A kind of change that makes a ticket at least size M, whatever its file count: core, pack or project-defined.
+
 **Validation tier**:
 One of T0–T3, the lowest amount of runtime checking that covers a change's risk, named in the plan with a reason.

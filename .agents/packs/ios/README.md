@@ -6,6 +6,7 @@ Stack knowledge for iOS apps built with SwiftUI. The core workflow ([../../workf
 | --- | --- |
 | [project-example.md](project-example.md) | Build, test, format and minimum-runtime keys for the project configuration |
 | [edge-cases.md](edge-cases.md) | iOS edge-case checklist |
+| [escalators.md](escalators.md) | iOS changes that make a ticket at least size M |
 | [tiers.md](tiers.md) | Validation tiers T0–T3 mapped to simulator and device tools |
 | [skill-map.md](skill-map.md) | Technology → skill, read by `skill-selection` |
 | [recommended-skills.md](recommended-skills.md) | Third-party skills: source, install command, when to use |

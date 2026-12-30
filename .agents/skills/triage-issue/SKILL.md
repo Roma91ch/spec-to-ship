@@ -27,6 +27,7 @@ Read the issue, parent initiative, related issues, repository instructions, the 
 - testable acceptance criteria;
 - required product or architectural decisions;
 - required domain skills;
+- the size, with its reason and any escalator (Task size in the workflow);
 - expected base branch, target branch, and evidence;
 - realistic risks and unresolved assumptions.
 
@@ -47,4 +48,4 @@ Choose exactly one result:
 - `Blocked` when a dependency or external condition prevents work;
 - remain in `Triage` when investigation is incomplete.
 
-For authorized live triage, reconcile the Project status or lifecycle label, native dependencies, and issue body. Add one concise triage summary containing outcome, scope, acceptance criteria, dependencies, required skills, decisions, and delivery target. Read the issue back and report the final state.
+For authorized live triage, reconcile the Project status or lifecycle label, native dependencies, and issue body. Add one concise triage summary containing outcome, scope, size, acceptance criteria, dependencies, required skills, decisions, and delivery target. Read the issue back and report the final state.

@@ -1,6 +1,6 @@
 ---
 name: review-fix-loop
-description: Run an iterative code-review → fix → re-review loop against a PR, branch, or the current diff, converging until a round finds no new correctness-level issue (capped at 3 rounds by default), then run the validation tier the plan names. Use when the user says "review-fix-loop", "converge the review", "loop the review and fix it", or when a /code-review keeps surfacing new issues after fixes are applied. Invoke as /review-fix-loop [target] [effort] [rounds] — e.g. /review-fix-loop <PR URL> high 3. Omit target to use the current local diff; omit effort to default to high; omit rounds to default to 3.
+description: Run an iterative code-review → fix → re-review loop against a PR, branch, or the current diff, converging until a round finds no new correctness-level issue (capped by the issue's size), then run the validation tier the plan names. Use when the user says "review-fix-loop", "converge the review", "loop the review and fix it", or when a /code-review keeps surfacing new issues after fixes are applied. Invoke as /review-fix-loop [target] [effort] [rounds] — e.g. /review-fix-loop <PR URL> high 3. Omit target to use the current local diff; omitted effort and rounds follow the issue's size.
 version: 1.0.0
 ---
 
@@ -13,8 +13,10 @@ Chains `/code-review <effort> --fix` across multiple rounds so each round's fixe
 | Arg | Default | Notes |
 | --- | --- | --- |
 | target | current local diff | GitHub PR URL, branch name, or omitted |
-| effort | `high` | any `/code-review` effort level |
-| max rounds | 3 | hard cap regardless of convergence |
+| effort | the size's review effort; `high` when there is no issue | any `/code-review` effort level |
+| max rounds | the size's rounds; 3 when there is no issue | hard cap regardless of convergence |
+
+The size is the `Size:` line of the issue the change delivers, and its review row in Task size (in the workflow) sets both defaults; an issue without the line counts as M. A caller such as `ship-issue` passes the effort and rounds explicitly. An M run stays in the foreground. S runs no loop; when the user asks for one on S, use M's defaults.
 
 ## Protocol
 
@@ -53,6 +55,8 @@ Stop looping (go to Step 4) when either:
 - `max rounds` has been reached.
 
 Otherwise increment the round and return to Step 1.
+
+**Fix check.** When `max rounds` stops the loop right after a round that fixed a P0 or P1 finding (Review budget in the workflow), those fixes have had no review. Run the review command once at `low` against the diff of that round's fixes only, fix what it confirms at P0 or P1, and rerun Step 2. It is not a new round: report its findings in the last round's row, and list anything it raises below P1 as unfixed.
 
 A round whose new major findings are regressions from the previous round's fixes to the same mechanism means the fixes aren't converging. Stop adding state or special cases there. Propose simplifying that mechanism (or reverting the change that started it), list the edge cases left as accepted behavior to document, and let the user choose.
 
