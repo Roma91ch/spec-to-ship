@@ -1,6 +1,6 @@
 # Validation tiers
 
-Maps the core tiers (Validation budget in [agent-workflow.md](../../workflow/agent-workflow.md)) to this stack's tools.
+Maps the core tiers (Validation budget in [spend.md](../../workflow/spend.md)) to this stack's tools.
 
 | Tier | Run |
 | --- | --- |

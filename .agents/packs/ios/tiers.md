@@ -1,6 +1,6 @@
 # iOS validation tiers
 
-Maps the core tiers (Validation budget in [agent-workflow.md](../../workflow/agent-workflow.md)) to iOS tools; the `device-validation` skill drives them.
+Maps the core tiers (Validation budget in [spend.md](../../workflow/spend.md)) to iOS tools; the `device-validation` skill drives them.
 
 Pick a **validation tier** from who sees the UI and how risky its layout is. Name the tier and the reason in the plan; never raise it silently (the user can). When unsure, take the lower tier and say so.
 

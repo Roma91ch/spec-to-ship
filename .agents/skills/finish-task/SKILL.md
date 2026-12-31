@@ -6,7 +6,7 @@ version: 1.0.0
 
 # Finish Task
 
-Run after the user says the pull request is merged. Read [the repository workflow](../../../.agents/workflow/agent-workflow.md) for lifecycle states.
+Run after the user says the pull request is merged. Read [the repository workflow](../../../.agents/workflow/agent-workflow.md) for lifecycle states, and `completion.md` next to it for when an issue may move to `Done` or `Integrated`.
 
 ## Steps
 

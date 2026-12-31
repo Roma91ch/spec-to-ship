@@ -507,8 +507,11 @@ while IFS= read -r file; do
   pack_files+=("$file")
 done < <(find .agents/packs -type f 2>/dev/null | sort)
 
+# Core workflow files that name a provider. Kept here, not in the project's
+# conf, because an update replaces this script but never touches the conf.
+core_provider_files='agents.md orchestration.md workers.md'
 for file in ${core_files[@]+"${core_files[@]}"}; do
-  if ! in_list "${file##*/}" "$provider_allowed"; then
+  if ! in_list "${file##*/}" "$core_provider_files ${provider_allowed:-}"; then
     check_words "$file" provider "$provider_words"
   fi
   check_words "$file" project "$project_words"

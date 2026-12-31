@@ -16,23 +16,18 @@ Chains `/code-review <effort> --fix` across multiple rounds so each round's fixe
 | effort | the size's review effort; `high` when there is no issue | any `/code-review` effort level |
 | max rounds | the size's rounds; 3 when there is no issue | hard cap regardless of convergence |
 
-The size is the `Size:` line of the issue the change delivers, and its review row in Task size (in the workflow) sets both defaults; an issue without the line counts as M. A caller such as `ship-issue` passes the effort and rounds explicitly. An M run stays in the foreground. S runs no loop; when the user asks for one on S, use M's defaults.
+The size (the `Size:` line of the issue the change delivers; M when it has none) sets both defaults through its Review row (Task size in `spend.md`, next to the workflow doc); a caller such as `ship-issue` passes them explicitly. When the user asks for a loop on an S issue, use M's defaults.
 
 ## Protocol
 
 ### Step 0 — Resolve the working tree
 
-- If `target` is a GitHub PR URL: round 1's `/code-review` checks it out into an agent-owned worktree (when the reviewer does that). After round 1 completes, run `git worktree list` to find that path. Every subsequent step (build, test, round 2+ review) runs **inside that worktree**, not the user's main checkout.
-- If `target` is a local branch or omitted: work directly in the current working tree; no worktree resolution needed.
+- A GitHub PR URL: when round 1's reviewer checks it out into its own worktree, find that path with `git worktree list` after round 1; every later step (build, test, round 2+ review) runs **inside that worktree**, not the user's main checkout.
+- A local branch, or omitted: the current working tree.
 
 ### Step 0b — Record the baseline
 
-Before any fix, in the resolved working tree, record:
-
-- the baseline revision (`git rev-parse HEAD`) and the change set under review (the PR/branch diff against its base, or the uncommitted diff when `target` is omitted);
-- the initial result of the project's test command, listing every failing test by name.
-
-For a PR target, round 1's `--fix` applies fixes before its worktree is known, so record the baseline before invoking it: check out the PR head SHA into a separate clean worktree (`git worktree add --detach <scratch-path> <head-sha>`), record the revision and run the test command there, then remove that worktree. Never take baseline test results from a tree that `--fix` has already changed.
+Before any fix, record the baseline revision (`git rev-parse HEAD`), the change set under review (the diff against its base, or the uncommitted diff when `target` is omitted), and the project test command's result with every failing test by name. For a PR target, round 1's `--fix` changes files before its worktree is known, so take the baseline in a scratch worktree of the PR head (`git worktree add --detach <scratch-path> <head-sha>`), then remove it.
 
 ### Step 1 — Round N: Review + Fix
 
@@ -43,9 +38,9 @@ For a PR target, round 1's `--fix` applies fixes before its worktree is known, s
 
 ### Step 2 — Build & Test
 
-Run the project checks (`.agents/project.md`) in their listed order, formatter first. A fix to a review finding can itself break a convention a check guards, so every check is a gate, not a nice-to-have. Address or explicitly justify anything a check still reports before Step 5.
+Run the project checks (`.agents/project.md`) in their listed order; every check is a gate, since a fix can break a convention a check guards. Address or explicitly justify anything a check still reports before Step 5.
 
-**Gate:** compare against the baseline test result. Only a failure absent from the baseline is a regression from this round's fixes — fix it directly and re-run before moving on, and never proceed to Step 3 with a new failure or a red build. A failure already present at the baseline is not this round's regression; carry it into the report as an explicit blocker or unverified risk, never as passing.
+**Gate:** compare against the baseline. A failure absent from the baseline is a regression from this round's fixes: fix it and re-run before Step 3. A failure present at the baseline goes into the report as a blocker or unverified risk, never as passing.
 
 ### Step 3 — Convergence Check
 
@@ -57,22 +52,15 @@ Stop looping (go to Step 4) when either:
 
 Otherwise increment the round and return to Step 1.
 
-**Fix check.** When `max rounds` stops the loop right after a round that fixed a P0 or P1 finding (Review budget in the workflow), those fixes have had no review. Run the review command once at `low` against the diff of that round's fixes only, fix what it confirms at P0 or P1, and rerun Step 2. It is not a new round: report its findings in the last round's row, and list anything it raises below P1 as unfixed.
+**Fix check.** When `max rounds` stops the loop right after a round that fixed a P0 or P1 finding (Review budget in `spend.md`), those fixes have had no review. Run the review command once at `low` against the diff of that round's fixes only, fix what it confirms at P0 or P1, and rerun Step 2. It is not a new round: report its findings in the last round's row, and list anything it raises below P1 as unfixed.
 
 A round whose new major findings are regressions from the previous round's fixes to the same mechanism means the fixes aren't converging. Stop adding state or special cases there. Propose simplifying that mechanism (or reverting the change that started it), list the edge cases left as accepted behavior to document, and let the user choose.
 
 ### Step 4 — Validation
 
-Run only the validation tier the plan names (Validation budget in the workflow): T0 skips this step, and a child of an umbrella leaves it to the integrated branch. Without a plan, take the lowest tier that covers the fixed findings and say which. The pack's tier map (`.agents/packs/<stack>/tiers.md`) names the tools.
+Run only the validation tier the plan names (Validation budget in `spend.md`): T0 skips this step, and a child of an umbrella leaves it to the integrated branch. Without a plan, take the lowest tier that covers the fixed findings and say which. The pack's tier map (`.agents/packs/<stack>/tiers.md`) names the tools.
 
-A static capture proves an end state, not feel. Split findings three ways:
-
-- **Visual/rendering** — validate in the lightest environment that renders it.
-- **Feel/perf** (jank, slow response) — validate live on real hardware when it is reachable; otherwise report unverified.
-- **Hardware behavior** (sensors, vibration) — always real hardware; report unverified whenever none is reachable.
-- Everything else — a functional pass of the affected flow at the named tier.
-
-**Explicitly report which findings remain unverified** and why — never claim a feel, performance or hardware fix is confirmed from an emulated environment alone.
+A static capture proves an end state, not feel: validate a visual finding in the lightest environment that renders it, a feel or performance finding (jank, slow response) and a hardware finding (sensors, vibration) on real hardware, and anything else with a functional pass of the affected flow at the named tier. A feel, performance or hardware finding with no real hardware reachable is reported unverified, with the reason.
 
 ### Step 5 — Report
 
@@ -84,9 +72,5 @@ A static capture proves an end state, not feel. Split findings three ways:
 
 ## Non-negotiables
 
-- Never skip the project checks between rounds.
-- Build and test only with the project's own commands (`.agents/project.md`), never with IDE or editor automation tools: they can block with no timeout (Blocking tools in the pack's `tiers.md`). A background run of this loop is watched as in Stalled runs (`orchestration.md`, next to the workflow doc).
-- Never claim responsiveness or hardware-behavior fixes are verified without real hardware — say so explicitly instead.
-- Never commit or push on your own; standalone runs ask the user, and a `ship-issue` caller commits under its grant.
-- Review against the recorded baseline, never only the current uncommitted diff.
-- Cap at `max rounds`; don't loop indefinitely chasing zero findings — the stopping condition is "no new CONFIRMED correctness finding," not "empty report."
+- Build and test only with the project's own commands (`.agents/project.md`), never with IDE or editor automation tools: they can block with no timeout (Blocking tools in the pack's `tiers.md`). A background run of this loop is watched as in Stalled runs (`workers.md`, next to the workflow doc).
+- Cap at `max rounds`: the stopping condition is "no new CONFIRMED correctness finding", not an empty report.

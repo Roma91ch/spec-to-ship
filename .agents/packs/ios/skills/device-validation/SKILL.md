@@ -19,7 +19,7 @@ Pick a **validation tier** from who sees the UI and how risky its layout is. Nam
 
 Independent of the tier:
 
-- **Spend is justified, not default** (Validation budget in the workflow). Each step above T1 (AX sizes, landscape, iPad, a physical device) names its reason: hardware behavior, a new or changed layout, or a bug reported on that target. Children of an umbrella get no pass of their own; the integrated branch gets one.
+- **Spend is justified, not default** (Validation budget in `spend.md`). Each step above T1 (AX sizes, landscape, iPad, a physical device) names its reason: hardware behavior, a new or changed layout, or a bug reported on that target. Children of an umbrella get no pass of their own; the integrated branch gets one.
 - **Behavior is validated separately from layout.** Internal-only UI shrinks only the layout matrix; a production code path the diff touches (routing, a destructive action) is still driven once on one simulator.
 - Physical phone only for haptics, camera, on-device models, hitches, cloud sync and real purchases. An older supported runtime only for new API, persistence predicates or a bug reported on that version. A foldable-device simulator only on request or when fold or resizability code changes.
 - In the report, list by-design omissions in one line ("n/a: T1, internal-only"), not under "not checked".
