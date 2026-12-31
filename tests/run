@@ -79,6 +79,9 @@ expect_fail "provider word in core file" "agent-workflow.md:[0-9]+: provider wor
 fresh; echo "more acmeagent" >> "$t/.agents/workflow/agents.md"
 expect_pass "provider word in an allowed file"
 
+fresh; echo "provider_allowed=''" >> "$t/.agents/workflow-check.conf"; echo "acmeagent" >> "$t/.agents/workflow/workers.md"
+expect_pass "provider word in a core provider file the conf does not list"
+
 fresh; echo "acmeproject" >> "$t/.agents/skills/alpha/SKILL.md"
 expect_fail "project word in core skill" "SKILL.md:[0-9]+: project word"
 

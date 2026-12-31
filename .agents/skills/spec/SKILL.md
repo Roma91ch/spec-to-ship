@@ -21,7 +21,7 @@ Everything before the gate is read-only: no GitHub write, no branch, no file in 
 
 Map the work as a tree of decisions. Before asking anything, answer every fact you can from the code, docs, glossary, ADRs and live GitHub state; use sub-agents for the lookups. Facts are your job, decisions are the user's.
 
-Ask in rounds. A round holds every decision whose prerequisites are settled, numbered, each with your recommended answer, worded so "yes" accepts it. Questions that depend on an open answer wait for a later round. Answer in the user's language. "Use your defaults" accepts every recommendation still open. Work that looks like size S follows its spec budget (Task size in the workflow).
+Ask in rounds. A round holds every decision whose prerequisites are settled, numbered, each with your recommended answer, worded so "yes" accepts it. Questions that depend on an open answer wait for a later round. Answer in the user's language. "Use your defaults" accepts every recommendation still open. Work that looks like size S follows its spec budget (Task size in `spend.md`).
 
 While grilling:
 
@@ -43,7 +43,7 @@ Draft the umbrella body (or the single issue's body). Use the glossary's terms. 
 - **Branches** — `Base branch:` and the proposed `Feature branch: feature/<name>` (umbrella only).
 - **Design target** — when images were given: one line per image with a short description, never a local path.
 - **User stories** — a short list, only for user-visible behavior: "As a <who>, I want <what>, so that <why>".
-- **Requirements** — a table of rows `R1…` (ID, Requirement); an ID is never reused or renumbered. An S ticket has no table and follows its spec budget (Task size in the workflow). **Edge cases** — including every checklist item and its outcome, citing the IDs that cover it.
+- **Requirements** — a table of rows `R1…` (ID, Requirement); an ID is never reused or renumbered. An S ticket has no table and follows its spec budget (Task size in `spend.md`). **Edge cases** — including every checklist item and its outcome, citing the IDs that cover it.
 - **Testing decisions** — the seams and what each test proves.
 - **Required skills** — chosen with the `skill-selection` skill.
 - **Out of scope**.
@@ -55,7 +55,7 @@ Draft the umbrella body (or the single issue's body). Use the glossary's terms. 
 
 Structure first. Work that fits one pull request in one area becomes a single issue with no umbrella and no feature branch. Independent outcomes become separate single issues. Only slices that depend on each other and cannot reach the default branch separately become an umbrella with children. Propose the structure; the user can override it at the gate.
 
-Then give every ticket its `Size:` line with a one-line reason (Task size in the workflow). An escalator in the work makes it at least M; name it in the reason.
+Then give every ticket its `Size:` line with a one-line reason (Task size in `spend.md`). An escalator in the work makes it at least M; name it in the reason.
 
 Each child is one vertical slice:
 
@@ -65,11 +65,11 @@ Each child is one vertical slice:
 
 Give every child its blocking edges. Children run in parallel only when they touch different files. Flag the project's shared files (listed in `.agents/project.md`) as conflict hotspots and serialize the children that touch them.
 
-Each child body holds: a link to the parent; what it delivers; its `Size:` line; acceptance criteria, each citing the requirement IDs it delivers as `(R<n>)` (a single S issue cites none; an S child cites the umbrella IDs it delivers); tests; docs; Design decisions; `Base branch:` (the feature branch for a child); executor `[primary]` or `[secondary]` with a one-line reason, per the size's executor and the routing rule in `agents.md`; required skills; labels for area, workstream and priority; for a single issue, the validation tier with its reason (Validation budget in the workflow); a child's validation runs once on the integrated branch.
+Each child body holds: a link to the parent; what it delivers; its `Size:` line; acceptance criteria, each citing the requirement IDs it delivers as `(R<n>)` (S: Task size in `spend.md`); tests; docs; Design decisions; `Base branch:` (the feature branch for a child); executor `[primary]` or `[secondary]` with a one-line reason, per the size's executor and the routing rule in `agents.md`; required skills; labels for area, workstream and priority; for a single issue, the validation tier with its reason (Validation budget in `spend.md`); a child's validation runs once on the integrated branch.
 
 ## 4. Check cost and scope
 
-Run the cost and scope check (Proportionate spend in the workflow) on the draft spec and every ticket. Apply each cut you can make without a user decision, and carry the rest into the gate as proposed cuts.
+Run the cost and scope check (`spend.md`) on the draft spec and every ticket. Apply each cut you can make without a user decision, and carry the rest into the gate as proposed cuts.
 
 Done when every flag has an applied cut or a proposed one.
 

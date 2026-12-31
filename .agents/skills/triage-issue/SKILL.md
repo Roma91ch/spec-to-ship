@@ -27,11 +27,11 @@ Read the issue, parent initiative, related issues, repository instructions, the 
 - testable acceptance criteria;
 - required product or architectural decisions;
 - required domain skills;
-- the size, with its reason and any escalator (Task size in the workflow);
+- the size, with its reason and any escalator (Task size in `spend.md`);
 - expected base branch, target branch, and evidence;
 - realistic risks and unresolved assumptions.
 
-Run the cost and scope check (Proportionate spend in the workflow). Each flag becomes a proposed cut or split in the findings; an oversized ticket is not `Ready` until the user accepts or overrides the cut.
+Run the cost and scope check (`spend.md`). Each flag becomes a proposed cut or split in the findings; an oversized ticket is not `Ready` until the user accepts or overrides the cut.
 
 Do not turn platform facts already evident from the repository into filler. Keep the issue self-contained enough that a fresh agent can execute it without relying on the umbrella body being loaded.
 
