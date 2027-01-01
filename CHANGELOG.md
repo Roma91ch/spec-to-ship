@@ -2,7 +2,9 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.4.0
+
+Upgrade: `install.sh --update` adds `spend.md`, `completion.md` and `workers.md` next to the workflow doc. Add the new `size.s.max-files` and `size.escalators` keys to `.agents/project.md` by hand, since `--update` never touches it; without them an S ticket allows about 6 code files and only the core and stack-pack escalators apply. A ticket without a `Size:` line now runs as M: `review-fix-loop` at medium for 1 round instead of high for 3.
 
 - `ship-issue` cycle 7: once a child is `Integrated`, the run ticks the child's acceptance boxes that its tests or merged diff prove, and comments where each open box is checked (the integrated validation pass or a `Before merge` box on the final pull request). Before, a child's boxes stayed unticked until `/finish-task` ran after the final merge. Two sentences that repeated other steps are gone: cycle 4 already commits and pushes the loop's fixes, and `pick-next` already says when a delegated plan proceeds. A `ship-issue` run reads 51,125 B (was 51,166 B).
 - `review-fix-loop` tells the reviewer which skills to load: every round and the fix check add to the target text the issue's Required skills and those `skill-selection` picks for the changed files, and ask the reviewer to list what it loaded. The loop's report ends with `Review: review-fix-loop, <n> rounds; reviewer loaded: <skills>`, a required skill missing from that list is reported as unverified, and `ship-issue` puts the line in the pull-request body. `review.command` is unchanged. A `ship-issue` run reads 51.2 KB (was 51.1 KB): the intro and the Step 3 nit list pay for most of the added text.
